@@ -4,6 +4,7 @@ const LG = new Map(); // geometri -> förenklad geometri med samma hörn
 function forenkla(g, idx, P, kvar, fel, las) { const [i] = MS.simplify(idx, P, 3, Math.max(3, Math.floor(idx.length * kvar / 3) * 3), fel, las ? ['LockBorder', 'ErrorAbsolute'] : ['ErrorAbsolute']); return i; }
 const punkter = (g, m, o) => { const a = g.attributes.position, P = new Float32Array(a.count * 3), v = new T.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (m) v.applyMatrix4(m); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; } return P; };
 const medIndex = (g, i, max) => { const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(new T.BufferAttribute(max > 65535 ? Uint32Array.from(i) : Uint16Array.from(i), 1)); return n; };
+export const lattGeo = async (g, kvar = .3, fel = .02) => { await MS.ready; if (!g.index || tri(g) < 300) return g; const n = medIndex(g, forenkla(g, Uint32Array.from(g.index.array), punkter(g), kvar, fel), g.attributes.position.count); return tri(n) < tri(g) * .9 ? n : g; };
 const vila = () => new Promise(r => setTimeout(r)); const tri = g => g.index.count / 3;
 // gubbar och deras vapen: en lätt variant av varje, delas av alla
 export async function lattModell(rot, kvar = .3, fel = .006) { await MS.ready; const L = []; rot.traverse(o => { if (o.isMesh && o.geometry.index) L.push(o); }); for (const o of L) { const g = o.geometry; if (LG.has(g) || tri(g) < 400) continue; const P = punkter(g), b = new T.Box3().setFromArray(P), s = b.getSize(new T.Vector3()).length(); const n = medIndex(g, forenkla(g, Uint32Array.from(g.index.array), P, kvar, fel * s), g.attributes.position.count); n.boundingBox = g.boundingBox; n.boundingSphere = g.boundingSphere; LG.set(g, n); await vila(); } }
@@ -24,7 +25,7 @@ export async function delaBana(w, slut) {
     for (const [m, box, niva] of M) { o.parent.add(m); m.updateMatrixWorld(true); w.rutor.push({ m, box, niva, n: 0 }); } o.visible = false; o.userData.delad = true; w.lat.push(o);
   }
 }
-const C = new T.Vector3(); export function valjRutor(w, cam) { if (!w.rutor) return; const z = Math.tan(cam.fov * Math.PI / 360) / Math.tan(37 * Math.PI / 180); C.copy(cam.position); for (const r of w.rutor) { const d = r.box.distanceToPoint(C) * z, n = d < (r.n > 0 ? 8 : 9.5) ? 0 : d < (r.n > 1 ? 21 : 23) ? 1 : 2; if (n !== r.n) { r.n = n; r.m.geometry = r.niva[n]; } } }
+const C = new T.Vector3(); export function valjRutor(w, cam) { w.B?.valj(cam); if (!w.rutor) return; const z = Math.tan(cam.fov * Math.PI / 360) / Math.tan(37 * Math.PI / 180); C.copy(cam.position); for (const r of w.rutor) { const d = r.box.distanceToPoint(C) * z, n = d < (r.n > 0 ? 8 : 9.5) ? 0 : d < (r.n > 1 ? 21 : 23) ? 1 : 2; if (n !== r.n) { r.n = n; r.m.geometry = r.niva[n]; } } }
 // ---------- skuggan: huset och marken räknas en gång och kopieras sedan in före gubbarna, varje bild
 export class StillSkugga {
   constructor(ren, scene) { this.ren = ren; this.s = scene; this.w = null; this.rt = null; this.liten = new T.WebGLRenderTarget(1, 1); this.c = new T.OrthographicCamera(-.01, .01, .01, -.01, .1, .2); this.c.position.set(0, 900, 0); this.c.updateMatrixWorld(true); const rensa = ren.clear.bind(ren); ren.clear = (...a) => { const w = this.w; if (w && this.klar && ren.getRenderTarget() === w.sun.shadow.map && w.sun.shadow.map) this.kopiera(this.rt, w.sun.shadow.map); else rensa(...a); }; }
@@ -32,7 +33,7 @@ export class StillSkugga {
   slapp() { this.w = null; this.klar = false; }
   // körs före varje bild i spelet
   se(w) {
-    const sh = w.sun.shadow; if (this.w === w && this.klar && this.rt.width === sh.mapSize.x && sh.map) return; const { ren, s } = this, n = Math.min(sh.mapSize.x, ren.capabilities.maxTextureSize); this.klar = false; this.w = w; const M = []; w.grupp.traverse(o => { if (o.isMesh && !(w.rutor || []).some(r => r.m === o)) M.push(o); });
+    const sh = w.sun.shadow; if (this.w === w && this.klar && this.rt.width === sh.mapSize.x && sh.map) return; const { ren, s } = this, n = Math.min(sh.mapSize.x, ren.capabilities.maxTextureSize); this.klar = false; this.w = w; w.B?.alla(); const M = []; w.grupp.traverse(o => { if (o.isMesh && !(w.rutor || []).some(r => r.m === o)) M.push(o); });
     const dolda = []; for (const o of s.children) if (o.visible && o !== w.grupp) { o.visible = false; dolda.push(o); } for (const o of M) { o.userData.kast ??= o.castShadow; o.castShadow = o.userData.kast; if (o.userData.delad) o.visible = true; } for (const r of w.rutor || []) r.m.visible = false;
     const bg = s.background, a = ren.shadowMap.autoUpdate; s.background = null; ren.shadowMap.autoUpdate = true; ren.setRenderTarget(this.liten); ren.render(s, this.c); s.background = bg; ren.shadowMap.autoUpdate = a;
     if (!this.rt || this.rt.width !== n) { this.rt?.dispose(); this.rt = new T.WebGLRenderTarget(n, n, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); } ren.initRenderTarget(this.rt); this.kopiera(sh.map, this.rt); ren.setRenderTarget(null);

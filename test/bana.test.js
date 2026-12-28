@@ -21,3 +21,6 @@ assert.throws(() => oppna({ p: Array(501).fill({ t: 'lada' }) })); stada(() => f
 { // tak: skyddar mot skott uppifrån, går att gå under, och går att stå på
   const { ray } = await import('../server/fysik.js'); const p = [['vagg', 0, -3, 0, 8], ['valv', 0, 3, 0, 8], ['vagg', -4, 0, 1, 6], ['vagg', 4, 0, 1, 6]].map(([t, x, z, r, l]) => ({ t, x, y: 0, z, r, l, h: 3.6 })); for (const t of ['platt', 'snedtak', 'sadeltak']) for (const r of [0, 1]) { const id = oppna({ p: [...p, { t, x: 0, y: 3.6, z: 0, r, l: r ? 6.8 : 8.8, d: r ? 8.8 : 6.8 }] }); valj(id); for (let i = 0; i < 400; i++) { const x = Math.random() * 8 - 4, z = Math.random() * 6 - 3; assert(ray(x, 12, z, 0, -1, 0, 30) < 8.5, t + ' tätt uppifrån'); assert(ray(x * .9, 2, z * .9, 0, 1, 0, 30) < 5, t + ' tätt inifrån'); } const q = { x: 0, y: 0, z: 6, vy: 0, air: false }; for (let i = 0; i < 80; i++) move(q, 0, -4, 1 / 60); assert(q.z < 1.5 && q.y < .1, t + ' går in genom valvet ' + JSON.stringify(q)); } console.log('tak ok');
 }
+{ // den färdiga banan Karavanen: hel, rymlig och går att spela
+  const { KARAVAN } = await import('../src/karavan.js'); const id = oppna(KARAVAN); forbered(id); const K = KARTOR[id]; assert(K.nar && !K.trangt && K.vagar.length > 5); assert.deepEqual(tvatta(KARAVAN), KARAVAN); console.log('karavanen ok, vägar', K.vagar.length);
+}
