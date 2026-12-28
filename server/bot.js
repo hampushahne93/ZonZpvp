@@ -1,11 +1,11 @@
 // Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
 import { karta, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS } from './vapen.js'; import { KARTOR } from './kartor.js';
-const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, SPOTS, nu;
+const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
 const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
 // gångkartan för den karta som är vald, räknas ut första gången
 function nav() {
-  if (nu === karta) return; nu = karta; const K = KARTOR[karta], N = NAV[karta]; let sx, sz;[X0, Z0, NX, NZ, sx, sz] = K.nav; SPOTS = K.mal; if (N) { hg = N.hg; FR = N.FR; return; }
+  if (nu === karta) return; nu = karta; const K = KARTOR[karta], N = NAV[karta]; let sx, sz;[X0, Z0, NX, NZ, sx, sz] = K.nav; if (N) { hg = N.hg; FR = N.FR; return; }
   hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), g = ground(x, z, K.tak - .4, .1); if (g > -1 && g < K.tak && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
   // bara rutor som går att nå från startplatsen
   const s = at(sx, sz), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
@@ -27,7 +27,22 @@ export function path(x, z, tx, tz) {
   }
   const r = []; for (let i = g; i >= 0 && i !== s; i = from[i]) r.push([cx(i), cz(i)]); return r.reverse();
 }
-let seed = 1; const noiseCost = i => ((i * 7919 + seed * 104729) >>> 0) % 97 / 400;
+let seed = 1; const noiseCost = i => ((i * 7919 + seed * 104729) >>> 0) % 97 / 400 + bit(i % NX >> 3, (i / NX | 0) >> 3) * .9, bit = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7 + seed * .7131) * 43758.5; return s - Math.floor(s); }; // olika delar av kartan kostar olika varje gång, så vägen varierar
+// ---------- planer: laget delar upp sig på nya sätt varje runda, och ingen tar samma väg två gånger i rad
+const slump = l => l[Math.random() * l.length | 0], blanda = l => l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+function vag(b, M) {
+  const V = KARTOR[karta].vagar, P = M.plan ||= {}, k = b.team; let p = P[k]; if (!p || p.r !== M.round) { const o = blanda(V.map((_, i) => i)), s = Math.random(); p = P[k] = { r: M.round, i: 0, l: s < .5 ? o : s < .75 ? [o[0], o[0], o[1], o[0], o[2]] : [o[0], o[1], o[0], o[1], o[2]] }; }
+  let v = p.l[p.i++ % p.l.length]; if (v === b.sist) v = slump(V.map((_, i) => i).filter(i => i !== b.sist)); b.sist = v; return v;
+}
+const fler = (b, v) => { const l = KARTOR[karta].vagar[v]; return (b.team ? [...l].reverse() : l).map(q => [q[0] + rnd(-1.3, 1.3), q[1] + rnd(-1.3, 1.3)]); };
+function nyttMal(b, M, A, now) {
+  const kvar = M.until - now, f = [...M.players.values()].filter(p => p.alive && p.team !== b.team), V = KARTOR[karta].vagar, fram = b.team ? -1 : 1;
+  if (!A.rutt) { A.rutt = fler(b, vag(b, M)); A.vakt = Math.random() < .28 ? 1 + (Math.random() * Math.min(2, A.rutt.length - 1) | 0) : -1; A.n2 = 0; }
+  if (kvar < 62 && f.length && Math.random() < (62 - kvar) / 40) { const p = slump(f), s = Math.max(1, kvar / 8); return [p.x + rnd(-s, s), p.z + rnd(-s, s)]; } // letar upp dem när tiden rinner
+  if (A.rutt.length && A.n2 && Math.random() < .2) { const v = slump(V.map((_, i) => i)), r = fler(b, v).filter(q => (q[0] - b.x) * fram > 2); if (r.length) { A.rutt = r; b.sist = v; } } // byter väg på vägen
+  if (!A.rutt.length) { A.rutt = fler(b, slump(V.map((_, i) => i))); if (Math.abs(A.rutt[0][0] - b.x) > Math.abs(A.rutt.at(-1)[0] - b.x)) A.rutt.reverse(); }
+  A.n2++; return A.rutt.shift();
+}
 const LV = { easy: { r: .75, s: .055, t: 3.2, b: 3 }, normal: { r: .42, s: .032, t: 5, b: 5 }, hard: { r: .24, s: .017, t: 8.5, b: 8 } };
 const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), gauss = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-9)) * Math.cos(6.283 * Math.random());
 const chest = p => [p.x, p.y + (p.crouch ? .85 : 1.3), p.z], eye = p => [p.x, p.y + (p.crouch ? EYEC : EYE), p.z];
@@ -39,7 +54,7 @@ export function think(b, M, dt) {
     for (const p of M.players.values()) if (p.alive && p.team !== b.team) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); if (d < bd && (a < 1.05 || d < 3 || A.foe === p) && see(e, chest(p))) { best = p; bd = d; } }
     if (best) { if (A.foe !== best) { A.foe = best; A.react = now + L.r * rnd(.7, 1.4) + bd * .006; A.err = [gauss() * .09, gauss() * .05]; } A.last = [best.x, best.z]; A.seen = now; } else if (A.foe && now - A.seen > .35) { A.foe = null; A.goal = A.last; A.path = null; }
   }
-  if (!A.foe && M.noise && now - M.noise.t < .2 && M.noise.team !== b.team && Math.random() < .08) { A.goal = [M.noise.x, M.noise.z]; A.path = null; }
+  if (!A.foe && M.noise && M.noise !== A.hord && M.noise.team !== b.team && (A.hord = M.noise) && now > (A.lyss || 0) && Math.hypot(M.noise.x - b.x, M.noise.z - b.z) < 24 && (A.lyss = now + 2.5) && Math.random() < .22) { A.goal = [M.noise.x, M.noise.z]; A.path = null; }
   let vx = 0, vz = 0, sp = 4.4 * W.speed, ty = b.yaw, tp = 0;
   if (A.foe) {
     const f = A.foe, c = chest(f), e = eye(b), dx = c[0] - e[0], dy = c[1] - e[1] + (A.head ? .33 : 0), dz = c[2] - e[2], d = Math.hypot(dx, dz);
@@ -53,8 +68,8 @@ export function think(b, M, dt) {
   } else {
     b.crouch = false; if (G.mag < W.mag * .5 && b.reload <= 0 && G.res) M.reload(b);
     if (!A.path || !A.path.length) {
-      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; A.wait = now + rnd(.3, M.until - now < 80 ? .9 : 2); A.ly = b.yaw + rnd(-1.6, 1.6); }
-      if (!A.goal && now > (A.wait || 0)) { nav(); const l = [...SPOTS].sort(() => Math.random() - .5), side = b.team ? -1 : 1; A.goal = l.slice(0, 4).sort((p, q) => (q[0] - p[0]) * side)[Math.random() < .55 ? 0 : 1]; const kvar = M.until - now, f = [...M.players.values()].filter(p => p.alive && p.team !== b.team); if (kvar < 88 && f.length && Math.random() < (88 - kvar) / 45) { const p = f[Math.random() * f.length | 0], s = Math.max(1, kvar / 9); A.goal = [p.x + rnd(-s, s), p.z + rnd(-s, s)]; } }
+      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; const fr = b.team ? Math.PI / 2 : -Math.PI / 2; if (A.n2 === A.vakt) { A.wait = now + rnd(5, 16); A.ly = fr + rnd(-.6, .6); } else { A.wait = now + (Math.random() < .7 ? 0 : rnd(.5, 2.4)); A.ly = b.yaw + rnd(-1.3, 1.3); } }
+      if (!A.goal && now >= (A.wait || 0)) { nav(); A.goal = nyttMal(b, M, A, now); }
       if (A.goal && M.vag !== now) { M.vag = now; seed = Math.random() * 1e4 | 0; A.path = path(b.x, b.z, ...A.goal); if (!A.path.length) A.goal = null; }
     }
     if (A.path?.length) {
