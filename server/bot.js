@@ -25,7 +25,7 @@ export function forbered(id) {
 export const slappNav = id => { delete NAV[id]; if (nu === id) nu = null; };
 export const rutor = () => { nav(); return FR.map(i => [cx(i), hg[i], cz(i)]); };
 export const nearest = (x, z) => { nav(); const c = at(x, z); if (c >= 0 && hg[c] > -5) return c; let b = -1, d = 1e9; for (const i of FR) { const e = (cx(i) - x) ** 2 + (cz(i) - z) ** 2; if (e < d) { d = e; b = i; } } return b; };
-const GG = new Float32Array(16384), FF = new Int32Array(16384);
+const GG = new Float32Array(40000), FF = new Int32Array(40000);
 export function path(x, z, tx, tz) {
   const s = nearest(x, z), g = nearest(tx, tz), G = GG.subarray(0, NX * NZ).fill(1e9), from = FF.subarray(0, NX * NZ).fill(-1), gx = g % NX, gz = g / NX | 0, H = i => { const a = Math.abs(i % NX - gx), b = Math.abs((i / NX | 0) - gz); return a > b ? a + b * .414 : b + a * .414; }; if (s < 0 || g < 0) return []; G[s] = 0; const heap = [[H(s), s]];
   const push = e => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break;[heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };

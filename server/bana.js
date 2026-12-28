@@ -8,7 +8,7 @@ export const DEL = {
 };
 export const MAT = { sandputs: 'Ökenputs', sandsten: 'Sandsten', puts: 'Puts', tegel: 'Tegel', betong: 'Betong', plat: 'Korrugerad plåt', lack: 'Målad plåt', stal: 'Stål', lada: 'Trä', kakel: 'Kakel', gata: 'Gatsten', golv: 'Betonggolv', asfalt: 'Asfalt', sand: 'Sand', palmstam: 'Bark', tyg: 'Tyg' };
 export const FARG = [['Röd', [.62, .16, .1]], ['Blå', [.16, .3, .42]], ['Grön', [.15, .36, .3]], ['Gul', [.75, .5, .14]], ['Grå', [.3, .32, .34]], ['Vit', [.85, .85, .82]], ['Svart', [.06, .065, .07]], ['Orange', [.75, .26, .06]], ['Brun', [.4, .24, .14]], ['Turkos', [.16, .4, .42]], ['Sand', [.8, .66, .46]], ['Rosa', [.75, .38, .36]]];
-export const TEMA = { oken: 'Öken, dag', gard: 'Storstad, kväll' }, MAXDEL = 500, MAXSIDA = 31;
+export const TEMA = { oken: 'Öken, dag', gard: 'Storstad, kväll' }, MAXDEL = 500, MAXSIDA = 50;
 export const vrid = (x, z, r) => r === 1 ? [z, -x] : r === 2 ? [-x, -z] : r === 3 ? [-z, x] : [x, z];
 const lada = (p, b) => { const [ax, az] = vrid(b[0], b[2], p.r), [bx, bz] = vrid(b[3], b[5], p.r); return [Math.min(ax, bx) + p.x, b[1] + p.y, Math.min(az, bz) + p.z, Math.max(ax, bx) + p.x, b[4] + p.y, Math.max(az, bz) + p.z]; };
 // öppningen i en vägg: bredd, hur högt den går och var bågen börjar
@@ -29,11 +29,11 @@ export const ram = p => { const K = KIT[p.t]; return lada(p, K ? K.b : [-p.l / 2
 const tal = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(a, Math.min(b, v)) * 100) / 100 : d, ar = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 export function tvatta(D) {
   if (!D || typeof D !== 'object' || !Array.isArray(D.p)) throw Error('Banan går inte att läsa.'); if (D.p.length > MAXDEL) throw Error('Banan har för många delar. Högst ' + MAXDEL + ' får plats.');
-  const b = { v: 1, namn: String(D.namn || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Min bana', tema: ar(TEMA, D.tema) ? D.tema : 'oken', w: Math.round(tal(D.w, 12, MAXSIDA, 24)), d: Math.round(tal(D.d, 10, MAXSIDA, 18)), mark: ar(MAT, D.mark) ? D.mark : 'sand', mur: ar(MAT, D.mur) ? D.mur : 'sandputs', murh: tal(D.murh, 3, 9, 5.5), start: [], p: [] };
+  const b = { v: 1, namn: String(D.namn || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Min bana', tema: ar(TEMA, D.tema) ? D.tema : 'oken', w: Math.round(tal(D.w, 12, MAXSIDA, 24)), d: Math.round(tal(D.d, 10, MAXSIDA, 18)), mark: ar(MAT, D.mark) ? D.mark : 'sand', mur: ar(MAT, D.mur) ? D.mur : 'sandputs', murh: tal(D.murh, 3, 9, 5.5), start: [], p: [] }; if (D.oppen === true) b.oppen = true;
   for (const i of [0, 1]) { const s = D.start?.[i] || {}; b.start.push({ x: tal(s.x, 1.5 - b.w, b.w - 1.5, i ? b.w - 4 : 4 - b.w), y: tal(s.y, 0, 8, 0), z: tal(s.z, 1.5 - b.d, b.d - 1.5, 0), r: [0, 1, 2, 3].includes(s.r) ? s.r : i ? 1 : 3 }); }
   for (const q of D.p) {
     if (!q || !(ar(DEL, q.t) || ar(KIT, q.t))) continue; const p = { t: q.t, x: tal(q.x, -b.w - 1, b.w + 1, 0), y: tal(q.y, 0, 14, 0), z: tal(q.z, -b.d - 1, b.d + 1, 0), r: [0, 1, 2, 3].includes(q.r) ? q.r : 0 }, E = DEL[q.t];
-    if (E) { p.l = tal(q.l, E.min || .1, 62, E.l); p.h = tal(q.h, E.min ? 2.4 : .02, 12, E.h); p.d = tal(q.d, .1, 62, E.d); if (p.t === 'matta') p.h = .02; p.m = ar(MAT, q.m) ? q.m : E.m; if (q.k === 0) p.k = 0; } if (Number.isInteger(q.c) && q.c >= 0 && q.c < FARG.length) p.c = q.c; b.p.push(p);
+    if (E) { p.l = tal(q.l, E.min || .1, 100, E.l); p.h = tal(q.h, E.min ? 2.4 : .02, 12, E.h); p.d = tal(q.d, .1, 100, E.d); if (p.t === 'matta') p.h = .02; p.m = ar(MAT, q.m) ? q.m : E.m; if (q.k === 0) p.k = 0; } if (Number.isInteger(q.c) && q.c >= 0 && q.c < FARG.length) p.c = q.c; b.p.push(p);
   }
   return b;
 }
