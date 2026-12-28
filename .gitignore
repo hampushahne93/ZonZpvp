@@ -1,0 +1,5 @@
+node_modules
+public/spel.html
+public/prov.*
+*.cjs
+*.sh
