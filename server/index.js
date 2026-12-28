@@ -17,9 +17,9 @@ wss.on('connection', ws => {
     if (m.t === 'ping') return ws.send(JSON.stringify({ t: 'pong', c: m.c }));
     if (!me && (m.t === 'skapa' || m.t === 'in')) {
       const name = String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Spelare';
-      if (m.t === 'skapa') { if (rooms.size > 60) return ws.send('{"t":"fel","msg":"Servern är full just nu. Försök igen om en stund."}'); room = new Match({ level: m.level, size: m.size, free: m.free === true }); room.code = code(); rooms.set(room.code, room); }
+      if (m.t === 'skapa') { if (rooms.size > 60) return ws.send('{"t":"fel","msg":"Servern är full just nu. Försök igen om en stund."}'); room = new Match({ level: m.level, size: m.size, free: m.free === true, karta: m.karta }); room.code = code(); rooms.set(room.code, room); }
       else { room = rooms.get(String(m.code || '').toUpperCase().trim()); if (!room) return ws.send('{"t":"fel","msg":"Matchen finns inte längre. Be om en ny länk eller starta en egen."}'); }
-      ws.send(JSON.stringify({ t: 'rum', code: room.code })); me = room.join(name, (o, s) => { if (ws.readyState === 1) ws.send(s || JSON.stringify(o)); }, m.team); if (!me) { ws.send('{"t":"fel","msg":"Matchen är full."}'); room = null; } return;
+      ws.send(JSON.stringify({ t: 'rum', code: room.code, karta: room.karta })); me = room.join(name, (o, s) => { if (ws.readyState === 1) ws.send(s || JSON.stringify(o)); }, m.team); if (!me) { ws.send('{"t":"fel","msg":"Matchen är full."}'); room = null; } return;
     }
     if (me) room.handle(me, m);
   });

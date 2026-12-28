@@ -1,6 +1,6 @@
 # SWAT vs Thieves
 
-Skjutspel i webbläsaren. SWAT mot Thieves på en lastgård bakom banken, online med polare eller mot bottar.
+Skjutspel i webbläsaren. SWAT mot Thieves på två kartor, Ökenstaden och Lastgården, online med polare eller mot bottar.
 
 ## Render
 - Typ: Web Service (inte Static Site)

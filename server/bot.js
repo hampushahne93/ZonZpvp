@@ -1,15 +1,18 @@
-// Bottarna: hittar vägen över gården, letar fiender, siktar med mänskliga misstag
-import { blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS } from './vapen.js';
-const X0 = -26, Z0 = -18, C = .5, NX = 104, NZ = 72, hg = new Float32Array(NX * NZ).fill(-9);
+// Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
+import { karta, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS } from './vapen.js'; import { KARTOR } from './kartor.js';
+const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, SPOTS, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
-for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), g = ground(x, z, .75, .1); if (g > -1 && g < 1.15 && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
-const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .44 && hg[a] - hg[b] < 1.3;
-{ // bara rutor som går att nå från startplatsen
-  const s = at(-23, 0), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
-  for (let i = 0; i < seen.length; i++) if (!seen[i]) hg[i] = -9;
+const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
+// gångkartan för den karta som är vald, räknas ut första gången
+function nav() {
+  if (nu === karta) return; nu = karta; const K = KARTOR[karta], N = NAV[karta]; let sx, sz;[X0, Z0, NX, NZ, sx, sz] = K.nav; SPOTS = K.mal; if (N) { hg = N.hg; FR = N.FR; return; }
+  hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), g = ground(x, z, K.tak - .4, .1); if (g > -1 && g < K.tak && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
+  // bara rutor som går att nå från startplatsen
+  const s = at(sx, sz), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
+  for (let i = 0; i < seen.length; i++) if (!seen[i]) hg[i] = -9; FR = [...hg.keys()].filter(i => hg[i] > -5); NAV[karta] = { hg, FR };
 }
-export const FREE = [...hg.keys()].filter(i => hg[i] > -5);
-export const nearest = (x, z) => { let b = -1, d = 1e9; for (const i of FREE) { const e = (cx(i) - x) ** 2 + (cz(i) - z) ** 2; if (e < d) { d = e; b = i; } } return b; };
+export const rutor = () => { nav(); return FR.map(i => [cx(i), hg[i], cz(i)]); };
+export const nearest = (x, z) => { nav(); let b = -1, d = 1e9; for (const i of FR) { const e = (cx(i) - x) ** 2 + (cz(i) - z) ** 2; if (e < d) { d = e; b = i; } } return b; };
 export function path(x, z, tx, tz) {
   const s = nearest(x, z), g = nearest(tx, tz), G = new Float32Array(NX * NZ).fill(1e9), from = new Int32Array(NX * NZ).fill(-1), H = i => Math.hypot(i % NX - g % NX, (i / NX | 0) - (g / NX | 0)); G[s] = 0; const heap = [[H(s), s]];
   const push = e => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break;[heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -24,7 +27,6 @@ export function path(x, z, tx, tz) {
   const r = []; for (let i = g; i >= 0 && i !== s; i = from[i]) r.push([cx(i), cz(i)]); return r.reverse();
 }
 let seed = 1; const noiseCost = i => ((i * 7919 + seed * 104729) >>> 0) % 97 / 400;
-const SPOTS = [[-9, -12], [0, -14], [9, -12], [0, -7.5], [-11, 3], [-3.5, 5], [2.5, 1.5], [10.5, 5], [-8.5, 9.5], [8, 9.5], [-5, 12.6], [4.5, 13], [0, 16], [-16, -10], [16, -10], [12, -3.5], [-12.4, -3], [4, -4.6], [0, 9]];
 const LV = { easy: { r: .75, s: .055, t: 3.2, b: 3 }, normal: { r: .42, s: .032, t: 5, b: 5 }, hard: { r: .24, s: .017, t: 8.5, b: 8 } };
 const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), gauss = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-9)) * Math.cos(6.283 * Math.random());
 const chest = p => [p.x, p.y + (p.crouch ? .85 : 1.3), p.z], eye = p => [p.x, p.y + (p.crouch ? EYEC : EYE), p.z];
@@ -50,8 +52,8 @@ export function think(b, M, dt) {
   } else {
     b.crouch = false; if (G.mag < W.mag * .5 && b.reload <= 0 && G.res) M.reload(b);
     if (!A.path || !A.path.length) {
-      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; A.wait = now + rnd(.4, 2.2); A.ly = b.yaw + rnd(-1.6, 1.6); }
-      if (!A.goal && now > (A.wait || 0)) { const l = [...SPOTS].sort(() => Math.random() - .5), side = b.team ? -1 : 1; A.goal = l.slice(0, 4).sort((p, q) => (q[0] - p[0]) * side)[Math.random() < .55 ? 0 : 1]; }
+      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; A.wait = now + rnd(.3, M.until - now < 80 ? .9 : 2); A.ly = b.yaw + rnd(-1.6, 1.6); }
+      if (!A.goal && now > (A.wait || 0)) { nav(); const l = [...SPOTS].sort(() => Math.random() - .5), side = b.team ? -1 : 1; A.goal = l.slice(0, 4).sort((p, q) => (q[0] - p[0]) * side)[Math.random() < .55 ? 0 : 1]; const kvar = M.until - now, f = [...M.players.values()].filter(p => p.alive && p.team !== b.team); if (kvar < 88 && f.length && Math.random() < (88 - kvar) / 45) { const p = f[Math.random() * f.length | 0], s = Math.max(1, kvar / 9); A.goal = [p.x + rnd(-s, s), p.z + rnd(-s, s)]; } }
       if (A.goal) { seed = Math.random() * 1e4 | 0; A.path = path(b.x, b.z, ...A.goal); if (!A.path.length) A.goal = null; }
     }
     if (A.path?.length) {

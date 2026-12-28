@@ -1,26 +1,25 @@
 // Matchen: SWAT (0) mot Thieves (1). Körs på servern, eller direkt i webbläsaren när man provar mot bottar.
-import { see, ray, hitBody, EYE, EYEC } from './fysik.js'; import { WEAPONS, START, VEST, MONEY } from './vapen.js'; import { think } from './bot.js';
+import { valj, see, ray, hitBody, EYE, EYEC } from './fysik.js'; import { WEAPONS, START, VEST, MONEY } from './vapen.js'; import { think } from './bot.js'; import { KARTOR, giltig } from './kartor.js';
 export const WIN = 7, ROUND = 115, FREEZE = 9, BUY = 15, MAXTEAM = 5;
-const SPAWN = [[[-24, -2.5], [-24, 1], [-24.2, 4.4], [-22.4, -.8], [-22.4, 5.6]], [[24, -3], [24, .6], [24.2, 4.4], [22.6, 2.4], [22.4, 7.4]]];
 const BN = [['Falk', 'Berg', 'Lind', 'Ek', 'Holm', 'Stål'], ['Rånar-Roffe', 'Snoken', 'Lillen', 'Kofoten', 'Silver', 'Baronen']]; const mk = id => ({ id, mag: WEAPONS[id].mag, res: WEAPONS[id].res }), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 export class Match {
-  constructor({ level = 'normal', size = 3, free = false } = {}) { this.free = !!free; this.streak = [0, 0]; this.nades = []; this.level = level; this.size = Math.max(1, Math.min(MAXTEAM, size | 0)); this.players = new Map(); this.nid = 1; this.time = 0; this.score = [0, 0]; this.round = 0; this.phase = 'wait'; this.until = 0; this.ev = []; this.st = 0; }
+  constructor({ level = 'normal', size = 3, free = false, karta } = {}) { this.karta = giltig(karta); this.K = KARTOR[this.karta]; this.free = !!free; this.streak = [0, 0]; this.nades = []; this.level = level; this.size = Math.max(1, Math.min(MAXTEAM, size | 0)); this.players = new Map(); this.nid = 1; this.time = 0; this.score = [0, 0]; this.round = 0; this.phase = 'wait'; this.until = 0; this.ev = []; this.st = 0; }
   humans() { return [...this.players.values()].filter(p => !p.bot); }
   count(t, bot) { let n = 0; for (const p of this.players.values()) if (p.team === t && (bot == null || !!p.bot === bot)) n++; return n; }
   mk(name, team, bot) { const p = { id: this.nid++, name, team, bot, x: 0, y: 0, z: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, alive: false, w: 0, k: 0, d: 0, next: 0, reload: 0, flags: 0, guns: [], money: MONEY.start, vast: 0, hj: false }; this.players.set(p.id, p); return p; }
   join(name, send, team) {
-    const h = [this.count(0, false), this.count(1, false)]; if (team !== 0 && team !== 1) team = h[0] <= h[1] ? 0 : 1; if (h[team] >= MAXTEAM) team = 1 - team; if (h[team] >= MAXTEAM) return null;
+    valj(this.karta);    const h = [this.count(0, false), this.count(1, false)]; if (team !== 0 && team !== 1) team = h[0] <= h[1] ? 0 : 1; if (h[team] >= MAXTEAM) team = 1 - team; if (h[team] >= MAXTEAM) return null;
     const p = this.mk(name, team, false); p.send = send; p.name = name; const b = [...this.players.values()].find(q => q.bot && q.team === team); if (b && this.count(team) > this.size) { this.players.delete(b.id); }
-    this.fill(); send({ t: 'hej', id: p.id, team, win: WIN }); this.push({ k: 'in', n: name, team }); if (this.phase === 'wait') this.newRound(); else { if (this.phase === 'freeze') this.spawn(p, this.count(team) - 1); this.state(); } return p;
+    this.fill(); send({ t: 'hej', id: p.id, team, win: WIN, karta: this.karta }); this.push({ k: 'in', n: name, team }); if (this.phase === 'wait') this.newRound(); else { if (this.phase === 'freeze') this.spawn(p, this.count(team) - 1); this.state(); } return p;
   }
-  leave(p) { if (!this.players.delete(p.id)) return; this.push({ k: 'ut', n: p.name }); if (this.humans().length) { this.fill(true); this.state(); this.check(); } }
-  switch(p, team) { if (p.team === team || (team !== 0 && team !== 1) || this.count(team, false) >= MAXTEAM) return; p.team = team; p.alive = false; p.guns = []; p.money = Math.max(p.money, MONEY.start); const b = [...this.players.values()].find(q => q.bot && q.team === team); if (b && this.count(team) > this.size) this.players.delete(b.id); this.fill(true); if (this.phase === 'freeze') this.spawn(p, 0); p.send?.({ t: 'hej', id: p.id, team, win: WIN }); this.state(); this.check(); }
+  leave(p) { valj(this.karta); if (!this.players.delete(p.id)) return; this.push({ k: 'ut', n: p.name }); if (this.humans().length) { this.fill(true); this.state(); this.check(); } }
+  switch(p, team) { if (p.team === team || (team !== 0 && team !== 1) || this.count(team, false) >= MAXTEAM) return; p.team = team; p.alive = false; p.guns = []; p.money = Math.max(p.money, MONEY.start); const b = [...this.players.values()].find(q => q.bot && q.team === team); if (b && this.count(team) > this.size) this.players.delete(b.id); this.fill(true); if (this.phase === 'freeze') this.spawn(p, 0); p.send?.({ t: 'hej', id: p.id, team, win: WIN, karta: this.karta }); this.state(); this.check(); }
   fill() { for (const t of [0, 1]) while (this.count(t) < this.size) { const used = new Set([...this.players.values()].map(p => p.name)), n = BN[t].find(x => !used.has(x)) || 'Bot'; const b = this.mk(n, t, true); if (this.phase === 'freeze') this.spawn(b, this.count(t) - 1); } }
-  spawn(p, i) { const s = SPAWN[p.team][i % 5]; Object.assign(p, { x: s[0], y: 0, z: s[1], vy: 0, air: false, vx: 0, vz: 0, lvx: 0, lvz: 0, yaw: p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, crouch: false, flags: 0, reload: 0, next: 0, ai: null, hurtBy: null });
+  spawn(p, i) { const s = this.K.start[p.team][i % 5]; Object.assign(p, { x: s[0], y: 0, z: s[1], vy: 0, air: false, vx: 0, vz: 0, lvx: 0, lvz: 0, yaw: p.team ? Math.PI / 2 : -Math.PI / 2, pitch: 0, hp: 100, crouch: false, flags: 0, reload: 0, next: 0, ai: null, hurtBy: null });
     if (!p.alive || !p.guns.length) { p.guns = [null, mk(START[p.team])]; p.vast = 0; p.hj = false; } else p.guns = p.guns.map(g => g && mk(g.id)); p.alive = true; p.w = p.guns[0] ? 0 : 1; if (this.free) p.money = MONEY.max; if (p.bot) this.botBuy(p); p.send?.({ t: 'spawn', x: p.x, y: 0, z: p.z, yaw: p.yaw, guns: p.guns, w: p.w }); this.wallet(p); }
   wallet(p) { p.send?.({ t: 'pengar', m: p.money, vast: Math.ceil(p.vast), hj: p.hj, free: this.free }); }
   pay(p, n) { p.money = this.free ? MONEY.max : Math.max(0, Math.min(MONEY.max, p.money + n)); this.wallet(p); }
-  canBuy(p) { return p.alive && (this.phase === 'freeze' || (this.phase === 'live' && this.until - this.time > ROUND - BUY && (p.team ? p.x > 17 : p.x < -17))); }
+  canBuy(p) { return p.alive && (this.phase === 'freeze' || (this.phase === 'live' && this.until - this.time > ROUND - BUY && (p.team ? p.x > this.K.kop : p.x < -this.K.kop))); }
   buy(p, id) {
     if (!this.canBuy(p)) return; if (id === 'vast' || id === 'hjalm') { const c = id === 'hjalm' ? (p.vast >= 100 && !p.hj ? VEST.hjalm - VEST.vast : VEST.hjalm) : VEST.vast; if (p.money < c || (id === 'vast' ? p.vast >= 100 : p.vast >= 100 && p.hj)) return; p.vast = 100; if (id === 'hjalm') p.hj = true; return this.pay(p, -c); }
     const W = Object.hasOwn(WEAPONS, id) && WEAPONS[id]; if (!W || p.money < W.price) return; const s = W.cls === 'pistol' ? 1 : 0; if (p.guns[s]?.id === id) return; p.guns[s] = mk(id); p.w = s; p.reload = 0; p.next = this.time + .4; this.pay(p, -W.price); p.send?.({ t: 'vapen', guns: p.guns, w: s });
@@ -36,7 +35,7 @@ export class Match {
   end(team, why) { if (this.phase !== 'live') return; this.winner = team; this.why = why; if (team >= 0) { this.score[team]++; this.streak[team] = 0; this.streak[1 - team]++; } for (const p of this.players.values()) this.pay(p, p.team === team ? MONEY.win : MONEY.loss[Math.min(4, Math.max(0, this.streak[p.team] - 1))]); this.phase = Math.max(...this.score) >= WIN ? 'slut' : 'end'; this.until = this.time + (this.phase === 'slut' ? 10 : 5); this.state(); }
   check() { if (this.phase !== 'live') return; const a = [0, 0]; for (const p of this.players.values()) if (p.alive) a[p.team]++; if (!a[0] || !a[1]) this.end(a[0] ? 0 : a[1] ? 1 : -1, 'kill'); }
   tick(dt) {
-    this.time += dt; if (this.phase === 'wait') return;
+    valj(this.karta);    this.time += dt; if (this.phase === 'wait') return;
     if (this.time >= this.until) { if (this.phase === 'freeze') { this.phase = 'live'; this.until = this.time + ROUND; this.state(); } else if (this.phase === 'live') { const h = [0, 0], a = [0, 0]; for (const p of this.players.values()) if (p.alive) { a[p.team]++; h[p.team] += p.hp; } this.end(a[0] !== a[1] ? (a[0] > a[1] ? 0 : 1) : h[0] === h[1] ? -1 : h[0] > h[1] ? 0 : 1, 'tid'); } else this.newRound(); }
     for (const p of this.players.values()) { if (p.reload > 0 && (p.reload -= dt) <= 0) { const g = p.guns[p.w], W = WEAPONS[g.id], n = Math.min(W.mag - g.mag, g.res); g.mag += n; g.res -= n; p.send?.({ t: 'ammo', w: p.w, mag: g.mag, res: g.res }); } if (p.bot) think(p, this, dt); }
     this.fly(dt); this.st += dt; if (this.st >= .049) { this.st = 0; const ps = []; for (const p of this.players.values()) if (p.alive) ps.push([p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), r2(p.vx), r2(p.vz), (p.crouch ? 1 : 0) | (p.air ? 2 : 0) | (p.reload > 0 ? 8 : 0) | (p.flags & 4), p.guns[p.w].id, p.hp]); this.all({ t: 'snap', T: r3(this.time), l: r2(this.until - this.time), p: ps, e: this.ev }); this.ev = []; }
@@ -58,7 +57,7 @@ export class Match {
     const t = best ? best.t : wall; this.fx(b, o.map((q, i) => q + d[i] * t), nr[0] ? (nr[0] > 0 ? 0 : 1) : nr[1] ? (nr[1] > 0 ? 2 : 3) : nr[2] > 0 ? 4 : 5, best ? who.id : 0); if (best) this.damage(b, who, best.part, best.t, W);
   }
   handle(p, m) {
-    const N = v => typeof v === 'number' && Number.isFinite(v);
+    valj(this.karta);    const N = v => typeof v === 'number' && Number.isFinite(v);
     if (m.t === 's' && p.alive && Array.isArray(m.p) && m.p.every(N) && m.p.length === 3 && N(m.y) && N(m.i)) {
       const [x, y, z] = m.p, d = Math.hypot(x - p.x, z - p.z), dt = Math.max(.02, this.time - (p.lt ?? this.time)); if (d > 9 * dt + 2.5 || (this.phase === 'freeze' && Math.hypot(x - p.x, z - p.z) > 4)) return p.send({ t: 'back', x: p.x, y: p.y, z: p.z });
       p.lt = this.time; p.x = x; p.y = y; p.z = z; p.yaw = m.y; p.pitch = Math.max(-1.55, Math.min(1.55, m.i)); p.vx = N(m.v?.[0]) ? m.v[0] : 0; p.vz = N(m.v?.[1]) ? m.v[1] : 0; p.flags = m.f | 0; p.crouch = !!(p.flags & 1); p.air = !!(p.flags & 2);
