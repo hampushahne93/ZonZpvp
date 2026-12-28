@@ -30,7 +30,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.s
 const chest = p => [p.x, p.y + (p.crouch ? .85 : 1.3), p.z], eye = p => [p.x, p.y + (p.crouch ? EYEC : EYE), p.z];
 export function think(b, M, dt) {
   const L = LV[M.level] || LV.normal, A = b.ai ||= {}; b.vx = b.vz = 0; if (!b.alive || M.phase !== 'live') { A.path = null; A.foe = null; return; }
-  const now = M.time, W = WEAPONS[b.guns[b.w].id], G = b.guns[b.w];
+  if (!b.guns[b.w]) b.w = b.guns[0] ? 0 : 1; if (b.w === 0 && !b.guns[0].mag && !b.guns[0].res) b.w = 1; const now = M.time, W = WEAPONS[b.guns[b.w].id], G = b.guns[b.w];
   if (now > (A.look || 0)) { // spana
     A.look = now + .1; let best = null, bd = 1e9; const e = eye(b);
     for (const p of M.players.values()) if (p.alive && p.team !== b.team) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); if (d < bd && (a < 1.05 || d < 3 || A.foe === p) && see(e, chest(p))) { best = p; bd = d; } }
@@ -45,7 +45,7 @@ export function think(b, M, dt) {
     const px = -dz / d, pz = dx / d; vx = px * A.side; vz = pz * A.side; if (d > 20) { vx += dx / d * .7; vz += dz / d * .7; } sp = A.side ? 2.6 : 0; if (d > 20) sp = 3; b.crouch = !!A.crouch; if (b.crouch) sp = 0;
     if (!G.mag && b.reload <= 0) M.reload(b);
     const off = Math.abs(wrap(ty - b.yaw)); if (now > A.react && G.mag && b.reload <= 0 && off < .16 && now >= b.next) {
-      if (now > (A.pause || 0)) { M.botShot(b, W, L.s * (1 + Math.hypot(b.lvx || 0, b.lvz || 0) * .16)); A.n = (A.n || 0) + 1; if (A.n >= (W.auto ? L.b + (d < 8 ? 6 : 0) : 1)) { A.n = 0; A.pause = now + (W.auto ? rnd(.22, .6) : rnd(.18, .4)); } }
+      if (now > (A.pause || 0)) { M.botShot(b, W, L.s * (W.scope ? .55 : 1) * (1 + Math.hypot(b.lvx || 0, b.lvz || 0) * .16)); A.n = (A.n || 0) + 1; if (A.n >= (W.auto ? L.b + (d < 8 ? 6 : 0) : 1)) { A.n = 0; A.pause = now + (W.scope ? 60 / W.rpm + rnd(.1, .7) : W.auto ? rnd(.22, .6) : rnd(.18, .4)); } }
     }
   } else {
     b.crouch = false; if (G.mag < W.mag * .5 && b.reload <= 0 && G.res) M.reload(b);

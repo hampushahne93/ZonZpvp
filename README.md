@@ -13,6 +13,6 @@ Skjutspel i webbläsaren. SWAT mot Thieves på en lastgård bakom banken, online
 - `npm run bundle` bygger om `public/app.js` efter ändringar i `src/`
 
 ## Material
-- Vapen: egna modeller från ZonZsurvival
+- 22 vapen: egna modeller från ZonZsurvival
 - Gubbar och rörelser: Mixamo (Adobe)
 - Himmel: Poly Haven (CC0). Tegel: three.js (MIT)

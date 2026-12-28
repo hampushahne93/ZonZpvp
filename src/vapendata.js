@@ -1,0 +1,25 @@
+// Uppmätt ur vapnens egna filer: mynning, siktlinje, magasin, kolv och var vänsterhanden ligger (meter)
+export const DATA = {
+ "ar15": { "muzzle": 0.7, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1479,  -0.025 ], "butt": -0.2642, "bz": 0.0372, "L": [  0.3,  0.0561 ], "bolt": 9.4, "low": 0, "typ": "ar", "sikte": "rodpunkt", "tyst": 1},
+ "ak74m": { "muzzle": 0.631, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.159,  -0.025 ], "butt": -0.2515, "bz": 0.0375, "L": [  0.29,  0.0475 ], "bolt": 9.3, "low": 0, "typ": "ak", "sikte": "rodpunkt"},
+ "akm": { "muzzle": 0.589, "bore": 0.08, "sight": [  0.2,  0.122 ], "mag": [  0.1691,  -0.025 ], "butt": -0.2662, "bz": 0.0385, "L": [  0.29,  0.0475 ], "bolt": 9.3, "low": 0, "typ": "ak"},
+ "ak12": { "muzzle": 0.6039, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1589,  -0.025 ], "butt": -0.2642, "bz": 0.0372, "L": [  0.29,  0.0475 ], "bolt": 9.3, "low": 0, "typ": "ak", "sikte": "holo"},
+ "scar": { "muzzle": 0.5739, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1466,  -0.025 ], "butt": -0.264, "bz": 0.039, "L": [  0.265,  0.0547 ], "bolt": 9.4, "low": 0, "typ": "ar", "sikte": "holo"},
+ "g36": { "muzzle": 0.5639, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1637,  -0.025 ], "butt": -0.2639, "bz": 0.035, "L": [  0.3,  0.0487 ], "bolt": 6.0, "low": 0, "typ": "ak", "sikte": "kikare2x"},
+ "sr25": { "muzzle": 0.936, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1578,  -0.025 ], "butt": -0.2515, "bz": 0.0375, "L": [  0.31,  0.0561 ], "bolt": 10.4, "low": 0, "typ": "ar", "sikte": "kikare6x", "tyst": 1},
+ "svd": { "muzzle": 0.878, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1616,  -0.025 ], "butt": -0.2662, "bz": 0.0385, "L": [  0.31,  0.0542 ], "bolt": 10.4, "low": 0, "typ": "ak", "sikte": "kikare4x"},
+ "mosin": { "muzzle": 0.797, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1391,  -0.0102 ], "butt": -0.2564, "bz": 0.0049, "L": [  0.31,  0.0485 ], "bolt": 10.8, "vrid": 8, "low": 0.022, "typ": "bolt", "sikte": "kikare4x"},
+ "r700": { "muzzle": 0.794, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1433,  -0.025 ], "butt": -0.2669, "bz": 0.0045, "L": [  0.31,  0.0481 ], "bolt": 10.4, "vrid": 8, "low": 0.022, "typ": "bolt", "sikte": "kikare12x"},
+ "sv98": { "muzzle": 1.026, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1467,  -0.025 ], "butt": -0.2642, "bz": 0.0114, "L": [  0.31,  0.0515 ], "bolt": 10.8, "vrid": 8, "low": 0.022, "typ": "bolt", "sikte": "kikare12x", "tyst": 1},
+ "m200": { "muzzle": 1.026, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.17,  -0.025 ], "butt": -0.2508, "bz": 0.0115, "L": [  0.33,  0.0545 ], "bolt": 14.6, "vrid": 8, "low": 0.022, "typ": "bolt", "sikte": "kikare12x"},
+ "nv9": { "muzzle": 0.523, "bore": 0.08, "sight": [  0.0825,  0.1408 ], "mag": [  0.1372,  -0.025 ], "butt": -0.2642, "bz": 0.0372, "L": [  0.255,  0.052 ], "bolt": 7.0, "low": 0, "typ": "ar", "sikte": "rodpunkt", "tyst": 1},
+ "krok9": { "muzzle": 0.275, "bore": 0.047, "sight": [  0,  0.077 ], "mag": [  -0.0006,  -0.105 ], "butt": -0.274, "bz": 0.006, "L": [ 0.15, 0.002 ], "bolt": 5.0, "low": 0, "typ": "uzi"},
+ "skarn3": { "muzzle": 0.362, "bore": 0.08, "sight": [  0.0785,  0.1425 ], "mag": [  0.1492,  -0.025 ], "butt": -0.2639, "bz": 0.035, "L": [  0.225,  0.052 ], "bolt": 7.0, "low": 0, "typ": "ar", "sikte": "holo"},
+ "stryk5": { "muzzle": 0.345, "bore": 0.08, "sight": [  0.0805,  0.1445 ], "mag": [  0.1407,  -0.025 ], "butt": -0.2642, "bz": 0.0372, "L": [  0.23,  0.046 ], "bolt": 7.0, "low": 0, "typ": "ar", "sikte": "rodpunkt"},
+ "volk19": { "muzzle": 0.437, "bore": 0.08, "sight": [  0.0805,  0.1425 ], "mag": [  0.1397,  -0.025 ], "butt": -0.264, "bz": 0.039, "L": [  0.25,  0.0495 ], "bolt": 7.0, "low": 0, "typ": "ar", "sikte": "holo"},
+ "dunder40": { "muzzle": 0.354, "bore": 0.072, "sight": [  0.21,  0.118 ], "mag": [  0.141,  0.0503 ], "butt": -0.2662, "bz": 0.0385, "L": [  0.24,  0.0315 ], "bolt": 0, "low": 0, "typ": "gl"},
+ "kamen75": { "muzzle": 0.192, "bore": 0.03, "sight": [  0,  0.0456 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
+ "lupo92": { "muzzle": 0.203, "bore": 0.0305, "sight": [  0,  0.046400000000000004 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
+ "vakt9": { "muzzle": 0.1945, "bore": 0.03, "sight": [  0,  0.0469 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
+ "modul9": { "muzzle": 0.198, "bore": 0.031, "sight": [  0,  0.0489 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"}
+};
