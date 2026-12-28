@@ -23,9 +23,9 @@ export class Rig { // skelettet i vilopose ger alla riktningar
 }
 // ---- greppen, i vapnets eget rum: x framåt, y upp, z höger (meter)
 const fr = (f, n) => basis(V(...f), V(...n)), RC = { all: [1.05, 1.15, .7], Index: [.1, .72, .55], Thumb: [.75, .5, .4] }, LC = { all: [.42, 1.2, .7], Index: [.36, 1.15, .65], Pinky: [.5, 1.25, .75], Thumb: [.45, .35, .25] }, LF = [.62, -.16, .76], LN = [0, .98, .2];
-export const GRIP = {};
-for (const k in DATA) { const d = DATA[k], pis = d.typ === 'pis', ph = pis || d.typ === 'uzi'; GRIP[k] = { ...d, pis, R: ph ? { c: [0, -.03, .004], f: [.93, -.30, 0], n: [.12, 0, -1] } : { c: [.012, -.025 - d.low, .010], f: [.90, -.44, 0], n: [.12, 0, -1] }, L: pis ? { c: [.004, -.05, -.004], f: [.80, -.36, .48], n: [.1, .1, 1] } : { c: [d.L[0], d.L[1] - .0045, -.004], f: LF, n: LN } }; }
-const PART = { bolt: /slutstycke|mantel|siktlock/, mag: /magasin|granat/, trig: /avtryckare/, ch: /spannhandtag/, lid: /dammlucka/, hane: /_hane/ };
+export const GRIP = {}; const GRC = { all: [.62, .78, .5], Index: [.5, .72, .45], Thumb: [.35, .3, .25] };
+for (const k in DATA) { const d = DATA[k]; if (d.typ === 'gr') { GRIP[k] = { ...d, pis: true, RC: GRC, R: { c: [.004, d.ned - .030, d.rad + .001], f: [.93, .16, -.10], n: [.10, .22, -1] }, L: { c: [-.006, d.ned - .02, -d.rad], f: [.86, .3, .2], n: [.1, 0, 1] } }; continue; } const pis = d.typ === 'pis', ph = pis || d.typ === 'uzi'; GRIP[k] = { ...d, pis, R: ph ? { c: [0, -.03, .004], f: [.93, -.30, 0], n: [.12, 0, -1] } : { c: [.012, -.025 - d.low, .010], f: [.90, -.44, 0], n: [.12, 0, -1] }, L: pis ? { c: [.004, -.05, -.004], f: [.80, -.36, .48], n: [.1, .1, 1] } : { c: [d.L[0], d.L[1] - .0045, -.004], f: LF, n: LN } }; }
+const PART = { bolt: /slutstycke|mantel|siktlock/, mag: /magasin|granat/, trig: /avtryckare/, ch: /spannhandtag/, lid: /dammlucka/, hane: /_hane/, spak: /_spak/, sprint: /_sprint/ };
 export const guns = {}; const TINT = new T.Color(1, 1, 1);
 const LD = {}; export const loadGun = (id, low) => LD[id + (low ? '_v' : '')] ||= load1(id, low).catch(e => { delete LD[id + (low ? '_v' : '')]; throw e; });
 async function load1(id, low) { const g = (await gltf.loadAsync(A + 'vapen/' + id + (low ? '_v' : '') + '.glb')).scene; guns[id + (low ? '_v' : '')] = g; g.traverse(o => { if (o.isMesh) { o.castShadow = !!low; o.receiveShadow = !!low; o.frustumCulled = false; if (o.material.map) o.material.map.anisotropy = 8; } }); }
@@ -39,7 +39,7 @@ const gm = new T.Matrix4(), gq = Q(), gp = V();
 export function holdGun(rig, gun, pose, polR, polL, lh, rh) { // pose = GRIP[id]; lh = {p,w} vänsterhanden på annat ställe vid omladdning
   gun.updateMatrixWorld(true); gun.matrixWorld.decompose(gp, gq, v5); const at = (h, s) => { const f = V(...h.f).normalize(), n = V(...h.n), P = V(...h.c).addScaledVector(f, -.088); P.addScaledVector(n.addScaledVector(f, -n.dot(f)).normalize(), -.03); return P; };
   const pr = at(pose.R), pl = at(pose.L), qR = fr(pose.R.f, pose.R.n); let qL = fr(pose.L.f, pose.L.n), c = LC, qR2 = qR; if (rh && rh.w > 0) { const f = V(...rh.f).normalize(), n = V(...rh.n), P = V(...rh.c).addScaledVector(f, -.088); n.addScaledVector(f, -n.dot(f)).normalize(); P.addScaledVector(n, -.035); pr.lerp(P, rh.w); qR2 = qR.clone().slerp(fr(rh.f, rh.n), rh.w); } if (lh && lh.w > 0) { const f = V(...lh.f), P = V(...lh.c).addScaledVector(f.normalize(), -.088), n = V(...lh.n); n.addScaledVector(f, -n.dot(f)).normalize(); P.addScaledVector(n, -.035); pl.lerp(P, lh.w); qL = qL.slerp(fr(lh.f, lh.n), lh.w); }
-  rig.reach('Right', pr.applyMatrix4(gun.matrixWorld), gq.clone().multiply(qR2), polR); rig.reach('Left', pl.applyMatrix4(gun.matrixWorld), gq.clone().multiply(qL), polL); rig.curl('Right', RC); rig.curl('Left', c);
+  rig.reach('Right', pr.applyMatrix4(gun.matrixWorld), gq.clone().multiply(qR2), polR); rig.reach('Left', pl.applyMatrix4(gun.matrixWorld), gq.clone().multiply(qL), polL); rig.curl('Right', pose.RC || RC); rig.curl('Left', c);
 }
 // ---- omladdning: tidslinje 0..1 → magasin och vänsterhand
 const seg = (t, a, b) => { const x = cl((t - a) / (b - a)); return x * x * (3 - 2 * x); };

@@ -14,6 +14,6 @@ Skjutspel i webbläsaren. SWAT mot Thieves på två kartor, Ökenstaden och Last
 - `npm run bundle` bygger om `public/app.js` efter ändringar i `src/`
 
 ## Material
-- 22 vapen: egna modeller från ZonZsurvival
+- 22 vapen, handgranat och rökgranat: egna modeller från ZonZsurvival
 - Gubbar och rörelser: Mixamo (Adobe)
 - Himmel: Poly Haven (CC0). Tegel: three.js (MIT)

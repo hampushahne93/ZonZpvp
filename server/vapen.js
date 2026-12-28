@@ -22,7 +22,12 @@ export const WEAPONS = {
   sv98: { name: 'Uralsk 98', cls: 'sniper', price: 4200, cal: '7,62x54', mag: 10, res: 30, rpm: 50, auto: false, dmg: { h: 240, b: 108, l: 78 }, fall: 0.001, spread: 0.03, move: 0.08, ads: 0.0002, rec: [0.04, 0.006], reload: 3.0, zoom: 6, speed: 0.9, snd: 'S', rate: 0.7, scope: true, bolt: true },
   m200: { name: 'Stormhök 408', cls: 'sniper', price: 5400, cal: '.408', mag: 7, res: 21, rpm: 40, auto: false, dmg: { h: 300, b: 160, l: 105 }, fall: 0.0005, spread: 0.033, move: 0.09, ads: 0.0002, rec: [0.056, 0.007], reload: 3.4, zoom: 7, speed: 0.84, snd: 'L', rate: 0.58, scope: true, bolt: true },
   dunder40: { name: 'Dunder 40', cls: 'tung', price: 4500, cal: '40 mm', mag: 1, res: 5, rpm: 60, auto: false, dmg: { h: 120, b: 120, l: 120 }, fall: 0, spread: 0.006, move: 0.03, ads: 0.003, rec: [0.045, 0.008], reload: 2.8, zoom: 1.25, speed: 0.88, snd: 'L', rate: 0.55, gl: true },
+  he: { name: 'Handgranat', cls: 'granat', price: 300, cal: 'kastas', mag: 1, res: 0, rpm: 60, auto: false, dmg: { h: 1, b: 1, l: 1 }, fall: 0, spread: 0, move: 0, ads: 0, rec: [0, 0], reload: 1, zoom: 1, speed: 1.06, snd: 'L', rate: 1, gr: true },
+  rok: { name: 'Rökgranat', cls: 'granat', price: 300, cal: 'kastas', mag: 1, res: 0, rpm: 60, auto: false, dmg: { h: 1, b: 1, l: 1 }, fall: 0, spread: 0, move: 0, ads: 0, rec: [0, 0], reload: 1, zoom: 1, speed: 1.06, snd: 'L', rate: 1, gr: true },
 };
-export const CLASSES = [['pistol', 'Pistoler'], ['smg', 'Kulsprutepistoler'], ['ar', 'Automatkarbiner'], ['dmr', 'Precisionsgevär'], ['sniper', 'Prickskyttegevär'], ['tung', 'Granatkastare']];
+// fack: 0 stort vapen, 1 pistol, 2 handgranat, 3 rökgranat
+export const fackAv = id => id === 'he' ? 2 : id === 'rok' ? 3 : WEAPONS[id].cls === 'pistol' ? 1 : 0;
+export const KAST = { fart: 16.5, lobb: 7.5, upp: 2, he: 1.8, radie: 7.5, skada: 118, rokTid: 16, rokR: 3.3 };
+export const CLASSES = [['pistol', 'Pistoler'], ['smg', 'Kulsprutepistoler'], ['ar', 'Automatkarbiner'], ['dmr', 'Precisionsgevär'], ['sniper', 'Prickskyttegevär'], ['tung', 'Granatkastare'], ['granat', 'Granater']];
 export const START = ['vakt9', 'kamen75'], VEST = { vast: 650, hjalm: 1000 };
-export const MONEY = { start: 800, max: 16000, win: 3250, loss: [1400, 1900, 2400, 2900, 3400], kill: { pistol: 300, smg: 600, ar: 300, dmr: 300, sniper: 100, tung: 300 } };
+export const MONEY = { start: 800, max: 16000, win: 3250, loss: [1400, 1900, 2400, 2900, 3400], kill: { pistol: 300, smg: 600, ar: 300, dmr: 300, sniper: 100, tung: 300, granat: 300 } };

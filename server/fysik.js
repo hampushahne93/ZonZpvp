@@ -45,6 +45,17 @@ export function ray(ox, oy, oz, dx, dy, dz, max = 200, nrm) {
   }
   return best;
 }
+// kastad granat: flyger, studsar mot väggar och golv och lägger sig. Samma steg (1/60 s) på server och i webbläsare
+const KR = .045, nn = [0, 0, 0];
+export function kastSteg(n, dt = 1 / 60) {
+  if (n.vila) return 0; let kvar = dt, slag = 0; n.v[1] -= 12 * dt;
+  for (let i = 0; i < 4 && kvar > 1e-5; i++) {
+    const f = Math.hypot(...n.v); if (f < 1e-4) break; const d = n.v.map(x => x / f), L = f * kvar, t = ray(...n.p, ...d, L + KR, nn); if (t >= L + KR - 1e-6) { n.p = n.p.map((x, j) => x + d[j] * L); break; }
+    const g = Math.max(0, t - KR); n.p = n.p.map((x, j) => x + d[j] * g); kvar -= Math.max(g / f, 1e-3); const vn = n.v[0] * nn[0] + n.v[1] * nn[1] + n.v[2] * nn[2]; slag = Math.max(slag, -vn); const golv = nn[1] > .5, e = golv ? (-vn < 1.3 ? 0 : .38) : .45; n.v = n.v.map((x, j) => { const s = nn[j] * vn; return (x - s) * (golv ? .74 : .8) - s * e; });
+    if (golv && Math.hypot(...n.v) < .55) { n.vila = true; n.v = [0, 0, 0]; break; }
+  }
+  return slag;
+}
 export const see = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], d = Math.hypot(x, y, z) || 1e-6; return ray(a[0], a[1], a[2], x / d, y / d, z / d, d) >= d - .02; };
 // träffytor: huvud, kropp, ben. Returnerar {t, part} eller null
 export function hitBody(p, crouch, ox, oy, oz, dx, dy, dz, lean = 0) {

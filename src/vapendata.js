@@ -21,5 +21,7 @@ export const DATA = {
  "kamen75": { "muzzle": 0.192, "bore": 0.03, "sight": [  0,  0.0456 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
  "lupo92": { "muzzle": 0.203, "bore": 0.0305, "sight": [  0,  0.046400000000000004 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
  "vakt9": { "muzzle": 0.1945, "bore": 0.03, "sight": [  0,  0.0469 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
- "modul9": { "muzzle": 0.198, "bore": 0.031, "sight": [  0,  0.0489 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"}
+ "modul9": { "muzzle": 0.198, "bore": 0.031, "sight": [  0,  0.0489 ], "mag": [  0.0113,  -0.1014 ], "bolt": 4.6, "low": 0, "typ": "pis"},
+ "he": { "muzzle": 0.04, "bore": 0.0, "sight": [ 0, 0.1 ], "mag": [ 0, 0 ], "butt": -0.04, "bz": 0, "L": [ -0.03, 0.02 ], "bolt": 0, "low": 0, "typ": "gr", "ring": [ -0.036, 0.034, 0.006 ], "rad": 0.030, "ned": 0.0, "hojd": 0.0347 },
+ "rok": { "muzzle": 0.04, "bore": 0.0, "sight": [ 0, 0.1 ], "mag": [ 0, 0 ], "butt": -0.04, "bz": 0, "L": [ -0.03, 0.02 ], "bolt": 0, "low": 0, "typ": "gr", "ring": [ -0.036, 0.061, 0.006 ], "rad": 0.029, "ned": -0.018, "hojd": 0.0551 }
 };

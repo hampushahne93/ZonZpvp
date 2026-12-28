@@ -1,5 +1,5 @@
 // Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
-import { karta, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS } from './vapen.js'; import { KARTOR } from './kartor.js';
+import { karta, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
 const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
 const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
@@ -43,6 +43,13 @@ function nyttMal(b, M, A, now) {
   if (!A.rutt.length) { A.rutt = fler(b, slump(V.map((_, i) => i))); if (Math.abs(A.rutt[0][0] - b.x) > Math.abs(A.rutt.at(-1)[0] - b.x)) A.rutt.reverse(); }
   A.n2++; return A.rutt.shift();
 }
+// rök skymmer sikten för bottarna precis som för spelarna
+const iRok = (M, a, b) => M.rokar.some(r => { if (M.time < r.t + .5 || M.time > r.slut - 1.5) return false; const c = [r.p[0], r.p[1] + 1.1, r.p[2]], d = b.map((x, i) => x - a[i]), L = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1e-6, t = Math.max(0, Math.min(1, ((c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2]) / L)); return Math.hypot(a[0] + d[0] * t - c[0], a[1] + d[1] * t - c[1], a[2] + d[2] * t - c[2]) < KAST.rokR - .6; });
+// kasta så att den landar ungefär på en plats; false om något är i vägen
+function botKast(b, M, typ, x, z) {
+  const dx = x - b.x, dz = z - b.z, D = Math.hypot(dx, dz); if (D < 5 || D > 26) return false; let a = -.2, R = 0; for (; a < .85; a += .03) { const u = KAST.fart * Math.sin(a) + KAST.upp, h = KAST.fart * Math.cos(a); R = h * (u + Math.sqrt(u * u + 24 * 1.5)) / 12; if (R > D * .86) break; }
+  const c = Math.cos(a), d = [dx / D * c, Math.sin(a), dz / D * c], o = [b.x, b.y + EYE, b.z]; if (!see(o, o.map((q, i) => q + d[i] * 3.2))) return false; M.kasta(b, typ, o, [d[0] * KAST.fart + rnd(-.7, .7), d[1] * KAST.fart + KAST.upp, d[2] * KAST.fart + rnd(-.7, .7)]); b.next = M.time + .9; return true;
+}
 const LV = { easy: { r: .75, s: .055, t: 3.2, b: 3 }, normal: { r: .42, s: .032, t: 5, b: 5 }, hard: { r: .24, s: .017, t: 8.5, b: 8 } };
 const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), gauss = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-9)) * Math.cos(6.283 * Math.random());
 const chest = p => [p.x, p.y + (p.crouch ? .85 : 1.3), p.z], eye = p => [p.x, p.y + (p.crouch ? EYEC : EYE), p.z];
@@ -51,10 +58,12 @@ export function think(b, M, dt) {
   if (!b.guns[b.w]) b.w = b.guns[0] ? 0 : 1; if (b.w === 0 && !b.guns[0].mag && !b.guns[0].res) b.w = 1; const now = M.time, W = WEAPONS[b.guns[b.w].id], G = b.guns[b.w];
   if (now > (A.look || 0)) { // spana
     A.look = now + .08 + Math.random() * .04; let best = null, bd = 1e9; const e = eye(b);
-    for (const p of M.players.values()) if (p.alive && p.team !== b.team) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); if (d < bd && (a < 1.05 || d < 3 || A.foe === p) && see(e, chest(p))) { best = p; bd = d; } }
+    for (const p of M.players.values()) if (p.alive && p.team !== b.team) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - b.yaw)); if (d < bd && (a < 1.05 || d < 3 || A.foe === p) && !(d > 1.6 && iRok(M, e, chest(p))) && see(e, chest(p))) { best = p; bd = d; } }
     if (best) { if (A.foe !== best) { A.foe = best; A.react = now + L.r * rnd(.7, 1.4) + bd * .006; A.err = [gauss() * .09, gauss() * .05]; } A.last = [best.x, best.z]; A.seen = now; } else if (A.foe && now - A.seen > .35) { A.foe = null; A.goal = A.last; A.path = null; }
   }
   if (!A.foe && M.noise && M.noise !== A.hord && M.noise.team !== b.team && (A.hord = M.noise) && now > (A.lyss || 0) && Math.hypot(M.noise.x - b.x, M.noise.z - b.z) < 24 && (A.lyss = now + 2.5) && Math.random() < .22) { A.goal = [M.noise.x, M.noise.z]; A.path = null; }
+  if (!A.foe && A.last && b.guns[2] && now - A.seen > .5 && now - A.seen < 4 && now > (A.kt || 0)) { A.kt = now + .6; if (Math.hypot(A.last[0] - b.x, A.last[1] - b.z) > 8.5 && Math.random() < .5) botKast(b, M, 'he', ...A.last); }
+  if (!A.foe && b.guns[3] && A.goal && A.n2 >= 2 && now > (A.kr || 0)) { A.kr = now + 4; if (Math.random() < .35) botKast(b, M, 'rok', ...A.goal); }
   let vx = 0, vz = 0, sp = 4.4 * W.speed, ty = b.yaw, tp = 0;
   if (A.foe) {
     const f = A.foe, c = chest(f), e = eye(b), dx = c[0] - e[0], dy = c[1] - e[1] + (A.head ? .33 : 0), dz = c[2] - e[2], d = Math.hypot(dx, dz);
