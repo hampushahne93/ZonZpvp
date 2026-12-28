@@ -1,12 +1,14 @@
 // Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
-import { karta, valj, markhojd, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
+import { lutning } from './falt.js'; import { karta, valj, markhojd, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
 const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
 const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
+// marken är för brant att gå på om någon punkt i rutan lutar mer än man orkar uppför
+const brant = (F, x, z) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const [p, q] = lutning(F, x + a * .24, z + b * .24); if (p * p + q * q > 1.4) return true; } return false; };
 // gångkartan för den karta som är vald, räknas ut första gången
 function nav() {
   if (nu === karta) return; nu = karta; const K = KARTOR[karta], N = NAV[karta]; let sx, sz;[X0, Z0, NX, NZ, sx, sz] = K.nav; if (N) { hg = N.hg; FR = N.FR; return; }
-  hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), m = K.falt ? markhojd(x, z) : 0, g = ground(x, z, m + K.tak - .4, .1); if (g > m - 1 && g < m + K.tak && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
+  hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), m = K.falt ? markhojd(x, z) : 0, g = ground(x, z, m + K.tak - .4, .1); if (g > m - 1 && g < m + K.tak && !(K.falt && g < m + .1 && brant(K.falt, x, z)) && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
   // bara rutor som går att nå från startplatsen
   const s = at(sx, sz), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
   for (let i = 0; i < seen.length; i++) if (!seen[i]) hg[i] = -9; FR = [...hg.keys()].filter(i => hg[i] > -5); NAV[karta] = { hg, FR };
@@ -92,6 +94,11 @@ export function think(b, M, dt) {
       if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; const Q = KARTOR[karta].mitt, fr = Q ? Math.atan2(b.x - Q[1 - b.team][0], b.z - Q[1 - b.team][1]) : b.team ? Math.PI / 2 : -Math.PI / 2; if (A.n2 === A.vakt) { A.wait = now + rnd(5, 16); A.ly = fr + rnd(-.6, .6); } else { A.wait = now + (Math.random() < .7 ? 0 : rnd(.5, 2.4)); A.ly = b.yaw + rnd(-1.3, 1.3); } }
       if (!A.goal && now >= (A.wait || 0)) { nav(); A.goal = nyttMal(b, M, A, now); }
       if (A.goal && M.vag !== now) { M.vag = now; seed = Math.random() * 1e4 | 0; A.path = path(b.x, b.z, ...A.goal); if (!A.path.length) A.goal = null; }
+    }
+    if (A.path?.length) {
+      // knuffad eller trillat ner från vägen: räkna ut en ny härifrån i stället för att gå rakt in i väggen
+      if (now > (A.om || 0) && !b.air) { const q = A.path[0], i = (nav(), at(q[0], q[1])); if (Math.hypot(q[0] - b.x, q[1] - b.z) > 1.7 || (i >= 0 && hg[i] > b.y + .8)) { A.om = now + .6; A.path = A.goal ? path(b.x, b.z, ...A.goal) : null; } }
+      if (now > (A.kollT || 0)) { if (A.path && now - A.kollT < .3 && Math.hypot(b.x - A.kx, b.z - A.kz) < .35) { A.path = null; A.goal = null; } A.kollT = now + 1.2; A.kx = b.x; A.kz = b.z; }
     }
     if (A.path?.length) {
       while (A.path.length > 1 && Math.hypot(A.path[0][0] - b.x, A.path[0][1] - b.z) < .45) A.path.shift(); if (A.path.length === 1 && Math.hypot(A.path[0][0] - b.x, A.path[0][1] - b.z) < .4) A.path = [];

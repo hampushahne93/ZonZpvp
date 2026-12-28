@@ -24,3 +24,6 @@ assert.throws(() => oppna({ p: Array(501).fill({ t: 'lada' }) })); stada(() => f
 { // den färdiga banan Karavanen: hel, rymlig och går att spela
   const { KARAVAN } = await import('../src/karavan.js'); const id = oppna(KARAVAN); forbered(id); const K = KARTOR[id]; assert(K.nar && !K.trangt && K.vagar.length > 5); assert.deepEqual(tvatta(KARAVAN), KARAVAN); console.log('karavanen ok, vägar', K.vagar.length);
 }
+{ // en bot som trillat ner bredvid rampen tar sig loss i stället för att trycka mot branten
+  const { KARAVAN } = await import('../src/karavan.js'), { markhojd } = await import('../server/fysik.js'); const id = oppna(KARAVAN); forbered(id); let kvar = 0; for (const [x, z] of [[-17, -16], [17, -16], [-11.3, -16], [11.3, -15]]) { const m = new Match({ size: 1, karta: id }); m.join('X', () => { }, 0); for (let i = 0; i < 8000 && m.phase !== 'live'; i++) m.tick(1 / 40); const b = [...m.players.values()].find(p => p.bot); valj(id); b.x = x; b.z = z; b.y = markhojd(x, z); b.ai = { goal: [0, -26], path: [[14, -17], [13.5, -18], [0, -26]], n2: 1, rutt: [] }; for (let i = 0; i < 40 * 5; i++) m.tick(1 / 40); if (Math.hypot(b.x - x, b.z - z) < 3) kvar++; } assert.equal(kvar, 0, 'bottar sitter fast vid ramperna'); console.log('branter ok');
+}
