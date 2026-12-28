@@ -1,12 +1,12 @@
 // Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
-import { karta, valj, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
+import { karta, valj, markhojd, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
 const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
 const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
 // gångkartan för den karta som är vald, räknas ut första gången
 function nav() {
   if (nu === karta) return; nu = karta; const K = KARTOR[karta], N = NAV[karta]; let sx, sz;[X0, Z0, NX, NZ, sx, sz] = K.nav; if (N) { hg = N.hg; FR = N.FR; return; }
-  hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), g = ground(x, z, K.tak - .4, .1); if (g > -1 && g < K.tak && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
+  hg = new Float32Array(NX * NZ).fill(-9); for (let i = 0; i < NX * NZ; i++) { const x = cx(i), z = cz(i), m = K.falt ? markhojd(x, z) : 0, g = ground(x, z, m + K.tak - .4, .1); if (g > m - 1 && g < m + K.tak && !blocked(x, z, g, 1.75, .36)) hg[i] = g; }
   // bara rutor som går att nå från startplatsen
   const s = at(sx, sz), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
   for (let i = 0; i < seen.length; i++) if (!seen[i]) hg[i] = -9; FR = [...hg.keys()].filter(i => hg[i] > -5); NAV[karta] = { hg, FR };
