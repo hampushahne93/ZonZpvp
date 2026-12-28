@@ -1,7 +1,7 @@
 // Egna banor i 3D: väggar och golv byggs här, föremålen kommer från kitet, och ljuset räknas ut mot banans lådor
 import * as T from 'three'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { gltf, A, FLAT, trip } from './varld.js'; import { KIT } from '../server/kit.js'; import { DEL, FARG, hal, steg, lador, vrid } from '../server/bana.js'; import { KARTOR } from '../server/kartor.js'; import { mark } from '../server/falt.js';
-const SC = { asfalt: 4, betong: 3, golv: 4, puts: 4, plat: 1.25, lack: 2.2, stal: 1.5, lada: 1.1, tegel: 2.4, sandputs: 4, sandsten: 2.4, sand: 5, gata: 2.6, kakel: .9, tyg: 1, palmstam: .55 }, PI = Math.PI, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+import { gltf, A, FLAT, trip } from './varld.js'; import { KIT } from '../server/kit.js'; import { DEL, FARG, hal, steg, lador, vrid, TT } from '../server/bana.js'; import { KARTOR } from '../server/kartor.js'; import { mark } from '../server/falt.js';
+const SC = { asfalt: 4, betong: 3, golv: 4, puts: 4, plat: 1.25, lack: 2.2, stal: 1.5, lada: 1.1, tegel: 2.4, sandputs: 4, sandsten: 2.4, sand: 5, gata: 2.6, kakel: .9, tyg: 1, palmstam: .55, pannor: 2 }, PI = Math.PI, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // ---------- former: en kontur dras ut på djupet, med fasade kanter
 function form(m, pts, djup, o = {}) {
   const b = Math.min(o.fas ?? .02, djup * .3), s = new T.Shape(pts.map(p => new T.Vector2(...p))); for (const h of o.hal || []) s.holes.push(new T.Path(h.map(p => new T.Vector2(...p))));
@@ -14,7 +14,7 @@ function ytor(g, m, ton = [1, 1, 1], uvm) { // bilden läggs i verkliga mått ef
 }
 const rekt = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], boll = (m, x0, y0, z0, x1, y1, z1, o = {}) => form(m, rekt(x0, y0, x1, y1), z1 - z0, { fram: (z0 + z1) / 2, ...o });
 function bage(w, hs, n = 16) { const r = w / 2, R = r * 1.35, c = R - r, o = []; for (let i = 0; i <= n; i++) { const x = -r + w * i / n; o.push([x, hs + Math.sqrt(Math.max(0, R * R - (Math.abs(x) + c) ** 2))]); } return o; }
-const SKRUD = { sandputs: 'sandsten', puts: 'betong', tegel: 'betong', plat: 'betong' };
+const VAND = new T.Matrix4().makeScale(-1, 1, -1), SKRUD = { sandputs: 'sandsten', puts: 'betong', tegel: 'betong', plat: 'betong' };
 export function delGeo(p) { // -> [geometri med userData.m]
   const { l, h, d, m } = p, a = l / 2, c = d / 2, o = [], ton = p.c != null ? FARG[p.c][1].map(v => Math.min(1.6, v * 1.35 + .08)) : [1, 1, 1], T0 = { ton }, sk = p.k !== 0 && SKRUD[m];
   if (p.t === 'vagg' || p.t === 'valv' || p.t === 'oppning' || p.t === 'glugg') {
@@ -28,7 +28,17 @@ export function delGeo(p) { // -> [geometri med userData.m]
     o.push(boll(m, -a, 0, -c, a, h, c, { ...T0, fas: .03 })); if (sk) { o.push(boll(sk, -a - .06, 0, -c - .06, a + .06, Math.min(.85, h * .2), c + .06, { fas: .03 }), boll(sk, -a - .1, h - .55, -c - .1, a + .1, h - .4, c + .1), boll(sk, -a - .07, h, -c - .07, a + .07, h + .14, c + .07)); }
   } else if (p.t === 'trappa') { const n = steg(p); for (let i = 0; i < n; i++) o.push(boll(m, -a, 0, -c + d * i / n, a, h * (n - i) / n, -c + d * (i + 1) / n + .02, { ...T0, fas: .015 })); }
   else if (p.t === 'ramp') o.push(form(m, [[-c, 0], [c, 0], [c, .02], [-c, h]], l, { ...T0, fas: .01, sida: 1 }).applyMatrix4(new T.Matrix4().makeScale(-1, 1, -1)));
-  else o.push(boll(m, -a, 0, -c, a, h, c, { ...T0, fas: p.t === 'matta' ? 0 : .02 })); return o;
+  else if (p.t === 'platt') { // skiva med kant och bjälkar under
+    o.push(boll(m, -a, 0, -c, a, h, c, { ...T0, fas: .02 })); const K = SKRUD[m] || 'stal', e = .14; if (p.k !== 0) { for (const s of [-1, 1]) o.push(boll(K, -a - .05, h - .04, s < 0 ? -c - .05 : c - .2, a + .05, h + e, s < 0 ? -c + .2 : c + .05), boll(K, s < 0 ? -a - .05 : a - .2, h - .04, -c + .2, s < 0 ? -a + .2 : a + .05, h + e, c - .2)); }
+    const tvars = l >= d, L = tvars ? l : d, n = Math.max(1, Math.round((L - 1) / 1.1)); for (let i = 0; i < n; i++) { const u = -L / 2 + .5 + (L - 1) * (i + .5) / n; o.push(tvars ? boll('lada', u - .07, -.16, -c + .3, u + .07, .01, c - .3, { fas: .012, uv: 'v', ton: [.7, .5, .36] }) : boll('lada', -a + .3, -.16, u - .07, a - .3, .01, u + .07, { fas: .012, ton: [.7, .5, .36] })); }
+  } else if (p.t === 'snedtak') {
+    o.push(form(m, [[-c, h + .05], [c, .05], [c, TT], [-c, h + TT]], l, { ...T0, fas: .012, sida: 1 }).applyMatrix4(VAND), form('lada', [[-c + .02, h], [c - .02, 0], [c - .02, .055], [-c + .02, h + .055]], l - .04, { fas: 0, sida: 1, ton: [.8, .62, .46] }).applyMatrix4(VAND)); const b = .3; for (const s of [-1, 1]) o.push(form(p.g, [[-c + b, 0], [c - b, 0], [c - b, h * b / d], [-c + b, h * (d - b) / d]], .2, { fas: 0, sida: 1, flytt: [s * (a - b - .1), 0, 0] }).applyMatrix4(VAND)); o.push(boll(p.g, -a + b, 0, -c + b, a - b, h * (d - b) / d - .02, -c + b + .2, { fas: 0 }));
+    const n = Math.max(2, Math.round(l / 1.1)); for (let i = 0; i < n; i++) o.push(form('lada', [[-c + .05, h - .13 - h * .05 / d], [c - .05, -.13 + h * .05 / d], [c - .05, h * .05 / d], [-c + .05, h - h * .05 / d]], .1, { fas: .008, sida: 1, ton: [.7, .5, .36], flytt: [-a + .15 + (l - .3) * i / (n - 1), 0, 0] }).applyMatrix4(VAND));
+  } else if (p.t === 'sadeltak') {
+    for (const s of [0, 1]) { for (const g of [form(m, [[-c, .05], [.0, h + .05], [.0, h + TT], [-c, TT]], l, { ...T0, fas: .01, sida: 1 }), form('lada', [[-c + .02, 0], [0, h], [0, h + .055], [-c + .02, .055]], l - .04, { fas: 0, sida: 1, ton: [.8, .62, .46] })]) o.push(s ? g.applyMatrix4(VAND) : g); } o.push(boll(m === 'pannor' ? 'pannor' : 'stal', -a - .02, h + TT - .05, -.13, a + .02, h + TT + .05, .13, { ...T0, fas: .04 }));
+    const b = .3; for (const s of [-1, 1]) o.push(boll(p.g, -a + b, 0, s * (c - b - .1) - .1, a - b, h * (b + .02) / c, s * (c - b - .1) + .1, { fas: 0 })); for (const s of [-1, 1]) o.push(form(p.g, [[-c + b, 0], [c - b, 0], [c - b, h * b / c], [0, h], [-c + b, h * b / c]], .2, { fas: 0, sida: 1, flytt: [s * (a - b - .1), 0, 0] }));
+    const n = Math.max(2, Math.round(l / 1.1)); for (let i = 0; i < n; i++) for (const s of [0, 1]) { const g = form('lada', [[-c + .05, -.13 + h * .05 / c], [0, h - .13], [0, h], [-c + .05, h * .05 / c]], .1, { fas: .008, sida: 1, ton: [.7, .5, .36], flytt: [(s ? -1 : 1) * (-a + .15 + (l - .3) * i / (n - 1)), 0, 0] }); o.push(s ? g.applyMatrix4(VAND) : g); }
+  } else o.push(boll(m, -a, 0, -c, a, h, c, { ...T0, fas: p.t === 'matta' ? 0 : .02 })); return o;
 }
 // ---------- marken med höjder: mjuka normaler på slänter, skarpa på branter som får klippyta
 const KLIPPA = t => t === 'oken' ? 'sandsten' : 'betong';
@@ -88,7 +98,7 @@ let KG; export const kit = () => KG ||= gltf.loadAsync(A + 'kit.glb').then(g => 
 const PLATT = new Set(['glas', 'ljus', 'asfalt', 'golv', 'sand', 'gata']); export const lage = p => new T.Matrix4().makeRotationY(p.r * PI / 2).setPosition(p.x, p.y, p.z);
 // staden utanför muren: enkla hus så att horisonten inte är tom
 function omgivning(b) { const o = []; let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, sten = b.tema === 'oken' ? ['sandputs'] : ['puts', 'tegel', 'betong']; for (const [ax, L, D] of [['x', b.w, b.d], ['z', b.d, b.w]]) for (const k of [-1, 1]) for (let u = -L - 14; u < L + 8;) { const l = 9 + r() * 7, h = 7 + r() * 6, d = 8 + r() * 5, q = k * (D + 5 + r() * 4 + d / 2), p = { t: 'hus', m: sten[r() * sten.length | 0], l: ax === 'x' ? l : d, d: ax === 'x' ? d : l, h, x: ax === 'x' ? u + l / 2 : q, y: 0, z: ax === 'x' ? q : u + l / 2, r: 0 }; o.push(p); for (let v = 1.7; v < l - 1; v += 3.1) if (h > b.murh + 2.6) o.push({ t: b.tema === 'oken' ? 'fonu' : 'fonster', x: ax === 'x' ? u + v : q - k * d / 2, z: ax === 'x' ? q - k * d / 2 : u + v, y: b.murh + .6, r: ax === 'x' ? (k > 0 ? 2 : 0) : (k > 0 ? 3 : 1) }); u += l + 1 + r() * 5; } return o; }
-const GC = new Map(); export function geoAv(p) { const k = [p.t, p.l, p.h, p.d, p.m, p.c, p.k].join(); let g = GC.get(k); if (!g) { g = delGeo(p); GC.set(k, g); if (GC.size > 900) GC.delete(GC.keys().next().value); } return g; }
+const GC = new Map(); export function geoAv(p) { const k = [p.t, p.l, p.h, p.d, p.m, p.c, p.k, p.g].join(); let g = GC.get(k); if (!g) { g = delGeo(p); GC.set(k, g); if (GC.size > 900) GC.delete(GC.keys().next().value); } return g; }
 export class Bana3d {
   constructor(id, K) { this.id = id; this.K = K; this.U = { lv: { value: vol() }, l0: { value: V() }, ls: { value: V(1, 1, 1) }, lx: { value: new T.Vector2(1, 1) } }; this.U.lv.value.format = T.RGBAFormat; this.U.lv.value.type = T.FloatType; this.U.lv.value.needsUpdate = true; this.M = {}; this.g = new T.Group(); this.nr = 0; }
   mat(n) { return this.M[n] ||= material(n, this.U); }
