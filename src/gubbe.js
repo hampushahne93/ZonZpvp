@@ -76,7 +76,7 @@ function pose(r, L) { // blandar klipp: [klipp, fas 0..1, vikt]
 export class Body {
   constructor(scene, team) { this.team = team; this.k = team ? 'tjuv' : 'swat'; this.root = clone(SRC[this.k]); this.root.traverse(o => { if (o.isMesh) o.material = o.material.clone(), o.material.onBeforeCompile = (SRC.hook ||= {})[o.material.name] || o.material.onBeforeCompile; }); this.fixMat(); this.root.rotation.set(0, 0, 0); this.g = new T.Group(); this.g.add(this.root); this.r = new Rig(this.root); this.scene = scene; scene.add(this.g); this.C = CL[this.k]; this.phase = 0; this.low = 0; this.wt = { i: 1, w: 0, r: 0, s: 0 }; this.yaw = 0; this.pit = 0; this.cr = 0; this.gun = null; this.rec = 0; this.hurt = 0; this.rl = 0; this.air = 0; this.L = { amb: .8, sun: 1 }; this.mats = []; this.root.traverse(o => { if (o.isMesh) this.mats.push(o.material); }); }
   fixMat() { const S = []; SRC[this.k].traverse(o => { if (o.isMesh) S.push(o.material); }); let i = 0; this.root.traverse(o => { if (o.isMesh) { const s = S[i++]; o.material.onBeforeCompile = s.onBeforeCompile; o.material.customProgramCacheKey = s.customProgramCacheKey; } }); }
-  setGun(id) { if (!guns[id + '_v']) { loadGun(id, true).catch(() => { }); id = guns[this.team ? 'kamen75_v' : 'vakt9_v'] && !this.gun ? (this.team ? 'kamen75' : 'vakt9') : this.gun.gid; } if (this.gun?.gid === id) return; if (this.gun) this.scene.remove(this.gun); this.gun = makeGun(id, true); this.gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); } }); this.gmats = []; this.gun.traverse(o => { if (o.isMesh) this.gmats.push(o.material); }); this.scene.add(this.gun); }
+  setGun(id) { if (!guns[id + '_v']) { loadGun(id, true).catch(() => { }); id = guns[this.team ? 'kamen75_v' : 'vakt9_v'] && !this.gun ? (this.team ? 'kamen75' : 'vakt9') : this.gun.gid; } if (this.gun?.gid === id) return; if (this.gun) { this.scene.remove(this.gun); for (const m of this.gmats) m.dispose(); } this.gun = makeGun(id, true); this.gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); } }); this.gmats = []; this.gun.traverse(o => { if (o.isMesh) this.gmats.push(o.material); }); this.scene.add(this.gun); }
   show(v) { this.g.visible = v; if (this.gun) this.gun.visible = v; }
   fire() { this.rec = 1; this.bt = 1; }
   update(dt, s) { // s: x,y,z,yaw,pitch,vx,vz,crouch,air,reload(0..1),gun
@@ -123,7 +123,7 @@ export class Body {
       const g = this.gun, gy = ground(g.position.x, g.position.z, Math.max(D.y, g.position.y - .2), .02) + .03; if (g.position.y > gy) { g.vel.y -= 9.8 * dt; g.position.addScaledVector(g.vel, dt); g.rotateX(g.av.x * dt); g.rotateY(g.av.y * dt); g.rotateZ(g.av.z * dt); if (g.position.y <= gy) { g.position.y = gy; const y = new T.Euler().setFromQuaternion(g.quaternion, 'YXZ').y; g.tq = Q().setFromEuler(new T.Euler(PI / 2, y, 0, 'YXZ')); } } else if (g.tq) g.quaternion.slerp(g.tq, 1 - Math.exp(-14 * dt));
     }
   }
-  dispose() { this.scene.remove(this.g); if (this.gun) this.scene.remove(this.gun); for (const m of [...this.mats, ...(this.gmats || [])]) m.dispose(); }
+  dispose() { this.scene.remove(this.g); if (this.gun) this.scene.remove(this.gun); this.root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of [...this.mats, ...(this.gmats || [])]) m.dispose(); }
 }
 
 export function onlyArms(root) { // armarna i förstaperson: allt som satt i axlar och bröst flyttas till överarmen

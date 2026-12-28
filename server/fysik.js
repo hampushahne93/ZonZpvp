@@ -1,6 +1,6 @@
 // Rörelse och strålar mot kartans lådor. Samma kod i webbläsaren och på servern.
 import { KARTOR } from './kartor.js';
-export const R = .32, STEP = .45, H = 1.78, HC = 1.25, EYE = 1.62, EYEC = 1.08;
+export const R = .32, STEP = .45, H = 1.78, HC = 1.25, EYE = 1.62, EYEC = 1.08, HOPP = 6.05, KANT = .3; // hoppet når 1.15 m, och fötterna tar i kanten upp till 0.3 m till
 const GN = 4, key = (x, z) => (x + 64) * 256 + z + 64, GR = {};
 // flera kartor kan vara igång samtidigt på servern: valj(id) byter vilken som räknas
 for (const id in KARTOR) { const grid = GR[id] = new Map(); KARTOR[id].boxes.forEach((b, i) => { for (let x = Math.floor((b[0] - 1) / GN); x <= Math.floor((b[3] + 1) / GN); x++) for (let z = Math.floor((b[2] - 1) / GN); z <= Math.floor((b[5] + 1) / GN); z++) { const k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); } }); }
@@ -17,17 +17,17 @@ export function move(p, vx, vz, dt, h = H) {
   for (let i = 0; i < n; i++) {
     p.x += sx; p.z += sz;
     for (let it = 0; it < 3; it++) for (const b of near(p.x, p.z)) {
-      if (!(b[4] > p.y + (p.air ? .08 : STEP) && b[1] < p.y + h)) continue;
+      if (!(b[4] > p.y + (p.air ? KANT : STEP) && b[1] < p.y + h)) continue;
       const cx = Math.max(b[0], Math.min(p.x, b[3])), cz = Math.max(b[2], Math.min(p.z, b[5])); let dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) continue;
       if (d2 > 1e-9) { const d = Math.sqrt(d2), k = (R - d) / d; p.x += dx * k; p.z += dz * k; }
       else { const o = [p.x - b[0], b[3] - p.x, p.z - b[2], b[5] - p.z], m = o.indexOf(Math.min(...o)); if (m === 0) p.x = b[0] - R; else if (m === 1) p.x = b[3] + R; else if (m === 2) p.z = b[2] - R; else p.z = b[5] + R; }
     }
   }
-  p.land = 0; const g = ground(p.x, p.z, p.y);
+  p.land = p.lyft = 0; const g = ground(p.x, p.z, p.y);
   if (p.air || p.y > g + STEP) {
     if (!p.air) { p.air = true; p.vy = Math.min(p.vy, 0); }
-    p.vy -= 14.5 * dt; let y = p.y + p.vy * dt; const c = ceiling(p.x, p.z, p.y); if (p.vy > 0 && y + h > c) { y = c - h; p.vy = 0; }
-    const g2 = ground(p.x, p.z, Math.max(p.y, y) - STEP + .02); if (y <= g2 && p.vy <= 0) { p.land = -p.vy; y = g2; p.vy = 0; p.air = false; } p.y = y;
+    p.vy -= 16 * dt; let y = p.y + p.vy * dt; const c = ceiling(p.x, p.z, p.y); if (p.vy > 0 && y + h > c) { y = c - h; p.vy = 0; }
+    const g2 = ground(p.x, p.z, Math.max(p.y, y) - STEP + (p.vy <= 0 ? KANT : .02)); if (y <= g2 && p.vy <= 0) { p.lyft = Math.max(0, g2 - Math.max(p.y, y)); p.land = -p.vy; y = g2; p.vy = 0; p.air = false; } p.y = y;
   } else { p.y = g; p.vy = 0; }
 }
 // stråle: avstånd till närmaste låda (och normal)

@@ -7,6 +7,7 @@ Skjutspel i webbläsaren. SWAT mot Thieves på två kartor, Ökenstaden och Last
 - Language: Node
 - Build Command: `npm install`
 - Start Command: `npm start`
+- Region: Frankfurt (närmast Sverige, ger lägst fördröjning; väljs när tjänsten skapas)
 
 ## Utveckla
 - `npm test` kör matcher mot bottar och testar onlinespelet
