@@ -26,4 +26,6 @@ export const KARTOR = {
     inne: p => p.z < -6 ? (Math.abs(p.x) > 12 || p.z > -7.4 ? .45 : .34) : .5, ute: .85, kam: t => [[-13 + Math.sin(t) * 3, 2.1, 8.6 + Math.cos(t) * 1.2], [3 + Math.sin(t * .7) * 3, 1.9, 1]]
   }
 };
+// köpzonen: egen halva på de färdiga kartorna, runt den egna starten på egna banor
+export const iKop = (K, p, t) => K.egen ? Math.hypot(p.x - K.mitt[t][0], p.z - K.mitt[t][1]) < 7 : t ? p.x > K.kop : p.x < -K.kop;
 export const FORSTA = 'oken', giltig = id => Object.hasOwn(KARTOR, id) ? id : FORSTA;

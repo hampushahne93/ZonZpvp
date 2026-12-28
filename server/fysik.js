@@ -1,10 +1,12 @@
 // Rörelse och strålar mot kartans lådor. Samma kod i webbläsaren och på servern.
 import { KARTOR } from './kartor.js';
 export const R = .32, STEP = .45, H = 1.78, HC = 1.25, EYE = 1.62, EYEC = 1.08, HOPP = 6.05, KANT = .3; // hoppet når 1.15 m, och fötterna tar i kanten upp till 0.3 m till
+let grid, BOXES; export let karta;
 const GN = 4, key = (x, z) => (x + 64) * 256 + z + 64, GR = {};
 // flera kartor kan vara igång samtidigt på servern: valj(id) byter vilken som räknas
-for (const id in KARTOR) { const grid = GR[id] = new Map(); KARTOR[id].boxes.forEach((b, i) => { for (let x = Math.floor((b[0] - 1) / GN); x <= Math.floor((b[3] + 1) / GN); x++) for (let z = Math.floor((b[2] - 1) / GN); z <= Math.floor((b[5] + 1) / GN); z++) { const k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); } }); }
-let grid, BOXES; export let karta; export function valj(id) { if (id === karta) return; karta = id; grid = GR[id]; BOXES = KARTOR[id].boxes; } valj('gard');
+export function laggTill(id, K) { const grid = GR[id] = new Map(); K.boxes.forEach((b, i) => { for (let x = Math.floor((b[0] - 1) / GN); x <= Math.floor((b[3] + 1) / GN); x++) for (let z = Math.floor((b[2] - 1) / GN); z <= Math.floor((b[5] + 1) / GN); z++) { const k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); } }); if (id === karta) { karta = null; valj(id); } }
+for (const id in KARTOR) laggTill(id, KARTOR[id]);
+export function valj(id) { if (id === karta) return; karta = id; grid = GR[id]; BOXES = KARTOR[id].boxes; } valj('gard'); export function taBort(id) { delete GR[id]; if (karta === id) valj('gard'); }
 const near = (x, z) => grid.get(key(Math.floor(x / GN), Math.floor(z / GN))) || [];
 // cirkel mot låda: närmaste punkt
 const hit = (b, x, z, r) => { const cx = Math.max(b[0], Math.min(x, b[3])), cz = Math.max(b[2], Math.min(z, b[5])); return (x - cx) ** 2 + (z - cz) ** 2 < r * r; };

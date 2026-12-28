@@ -3,11 +3,11 @@ import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLT
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), A = 'assets/', SUN = new T.Vector3(-.62, .62, .5).normalize();
 const tl = new T.TextureLoader(), LMAX = 3;
 export const tex = (u, srgb, rep = true) => tl.loadAsync(A + u).then(t => { if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.flipY = false; t.anisotropy = 8; return t; });
-const FLAT = { guld: [0xffd98a, .24, 1], ljus: [0xfff4e0, .5, 0], svart: [0x2f3133, .5, 0], kartong: [0xaf9374, .85, 0], glas: [0x3f4b55, .06, .25], vit: [0xe0e0de, .5, 0], blad: [0xffffff, .62, 0], frukt: [0xffffff, .55, 0], lera: [0xffffff, .85, 0] }, TC = {};
-const trip = n => TC[n] ||= Promise.all([tex(n + '_C.webp', true), tex(n + '_N.webp'), tex(n + '_MR.webp')]);
+export const FLAT = { guld: [0xffd98a, .24, 1], ljus: [0xfff4e0, .5, 0], svart: [0x2f3133, .5, 0], kartong: [0xaf9374, .85, 0], glas: [0x3f4b55, .06, .25], vit: [0xe0e0de, .5, 0], blad: [0xffffff, .62, 0], frukt: [0xffffff, .55, 0], lera: [0xffffff, .85, 0] }, TC = {};
+export const trip = n => TC[n] ||= Promise.all([tex(n + '_C.webp', true), tex(n + '_N.webp'), tex(n + '_MR.webp')]);
 // en karta: laddas en gång, visas med main.js visaKarta
 export async function loadWorld(id, ren, tick = p => p) {
-  const K = KARTOR[id], ns = K.tex.split(' '), L0 = K.ljus0.split(' '); const [g, sky, l0, l1, ...tx] = await Promise.all([tick(gltf.loadAsync(A + K.fil + '.glb')), new RGBELoader().loadAsync(A + K.himmel), tex(K.fil + '_ljus0.webp', true, false), tex(K.fil + '_ljus1.webp', true, false), ...ns.map(trip)]);
+  if (KARTOR[id].egen) return (await import('./bana3d.js')).loadBana(id, ren, tick); const K = KARTOR[id], ns = K.tex.split(' '), L0 = K.ljus0.split(' '); const [g, sky, l0, l1, ...tx] = await Promise.all([tick(gltf.loadAsync(A + K.fil + '.glb')), new RGBELoader().loadAsync(A + K.himmel), tex(K.fil + '_ljus0.webp', true, false), tex(K.fil + '_ljus1.webp', true, false), ...ns.map(trip)]);
   const TX = {}; ns.forEach((n, i) => TX[n] = tx[i]);
   sky.mapping = T.EquirectangularReflectionMapping; const pm = new T.PMREMGenerator(ren), env = pm.fromEquirectangular(sky).texture; pm.dispose();
   for (const l of [l0, l1]) { l.channel = 1; l.generateMipmaps = false; l.minFilter = T.LinearFilter; }

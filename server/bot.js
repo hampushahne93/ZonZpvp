@@ -1,5 +1,5 @@
 // Bottarna: hittar vägen över kartan, letar fiender, siktar med mänskliga misstag
-import { karta, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
+import { karta, valj, blocked, ground, move, see, hitBody, R, EYE, EYEC } from './fysik.js'; import { WEAPONS, KAST } from './vapen.js'; import { KARTOR } from './kartor.js';
 const C = .5, NAV = {}; let X0, Z0, NX, NZ, hg, FR, nu;
 const cx = i => X0 + (i % NX + .5) * C, cz = i => Z0 + ((i / NX | 0) + .5) * C, at = (x, z) => { const a = Math.floor((x - X0) / C), b = Math.floor((z - Z0) / C); return a < 0 || b < 0 || a >= NX || b >= NZ ? -1 : b * NX + a; };
 const ok = (a, b) => hg[b] > -5 && hg[b] - hg[a] <= .445 && hg[a] - hg[b] < 1.36;
@@ -11,6 +11,18 @@ function nav() {
   const s = at(sx, sz), seen = new Uint8Array(NX * NZ), q = [s]; seen[s] = 1; while (q.length) { const a = q.pop(); for (const d of [1, -1, NX, -NX]) { const b = a + d; if (b < 0 || b >= NX * NZ || seen[b] || !ok(a, b) || (Math.abs(d) === 1 && (a / NX | 0) !== (b / NX | 0))) continue; seen[b] = 1; q.push(b); } }
   for (let i = 0; i < seen.length; i++) if (!seen[i]) hg[i] = -9; FR = [...hg.keys()].filter(i => hg[i] > -5); NAV[karta] = { hg, FR };
 }
+// egna banor får sina vägar uträknade: från varje start flödar vi ut, och rutter via olika hörn av banan blir bottarnas vägar
+function flod(x, z) { const d = new Float32Array(NX * NZ).fill(1e9), f = new Int32Array(NX * NZ).fill(-1), s = nearest(x, z); if (s < 0) return { d, f }; const q = [s]; d[s] = 0; for (let i = 0; i < q.length; i++) { const a = q[i], X = a % NX; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = X + dx, b = a + dx + dz * NX; if (n < 0 || n >= NX || b < 0 || b >= NX * NZ || d[b] < 1e9 || !ok(a, b)) continue; d[b] = d[a] + C; f[b] = a; q.push(b); } } return { d, f }; }
+export function forbered(id) {
+  const K = KARTOR[id]; if (!K.egen || K.vagar) return; const fore = karta; valj(id); nav(); const [A, B] = K.mitt, a = flod(...A), b = flod(...B), sa = nearest(...A), sb = nearest(...B), L = sb < 0 ? 1e9 : a.d[sb], V = []; K.nar = sa >= 0 && sb >= 0 && L < 1e8 && Math.hypot(cx(sb) - B[0], cz(sb) - B[1]) < 3 && Math.hypot(cx(sa) - A[0], cz(sa) - A[1]) < 3;
+  if (FR.length) {
+    const spar = (F, i) => { const r = []; for (let n = 0; i >= 0 && n < 4000; i = F.f[i], n++) r.push([cx(i), cz(i)]); return r; }, rutt = w => { const r = [...spar(a, w).reverse(), ...spar(b, w).slice(1)], n = Math.max(2, Math.round(r.length * C / 9)); return Array.from({ length: n }, (_, i) => r[Math.round((i + .7) / (n + .4) * (r.length - 1))]); };
+    const val = [sb < 0 ? FR[0] : sb], nd = FR.map(i => (cx(i) - cx(val[0])) ** 2 + (cz(i) - cz(val[0])) ** 2); for (let k = 0; k < 18; k++) { let m = 0; for (let i = 1; i < FR.length; i++) if (nd[i] > nd[m]) m = i; if (nd[m] < 9) break; val.push(FR[m]); const x = cx(FR[m]), z = cz(FR[m]); for (let i = 0; i < FR.length; i++) nd[i] = Math.min(nd[i], (cx(FR[i]) - x) ** 2 + (cz(FR[i]) - z) ** 2); }
+    for (const w of val) if (a.d[w] + b.d[w] < L * 2.1 + 14) V.push(rutt(w)); K.mal = val.map(i => [cx(i), cz(i)]); if (!V.length) V.push(K.mal.slice(0, 4)); if (V.length === 1) V.push(V[0]);
+  }
+  K.vagar = V.length ? V : [[A, B], [A, B]]; if (fore && fore !== id) valj(fore);
+}
+export const slappNav = id => { delete NAV[id]; if (nu === id) nu = null; };
 export const rutor = () => { nav(); return FR.map(i => [cx(i), hg[i], cz(i)]); };
 export const nearest = (x, z) => { nav(); const c = at(x, z); if (c >= 0 && hg[c] > -5) return c; let b = -1, d = 1e9; for (const i of FR) { const e = (cx(i) - x) ** 2 + (cz(i) - z) ** 2; if (e < d) { d = e; b = i; } } return b; };
 const GG = new Float32Array(16384), FF = new Int32Array(16384);
@@ -36,11 +48,11 @@ function vag(b, M) {
 }
 const fler = (b, v) => { const l = KARTOR[karta].vagar[v]; return (b.team ? [...l].reverse() : l).map(q => [q[0] + rnd(-1.3, 1.3), q[1] + rnd(-1.3, 1.3)]); };
 function nyttMal(b, M, A, now) {
-  const kvar = M.until - now, f = [...M.players.values()].filter(p => p.alive && p.team !== b.team), V = KARTOR[karta].vagar, fram = b.team ? -1 : 1;
+  const kvar = M.until - now, f = [...M.players.values()].filter(p => p.alive && p.team !== b.team), K = KARTOR[karta], V = K.vagar, fx = K.mitt ? (K.mitt[1 - b.team][0] - K.mitt[b.team][0]) : b.team ? -1 : 1, fz = K.mitt ? (K.mitt[1 - b.team][1] - K.mitt[b.team][1]) : 0, fl = Math.hypot(fx, fz) || 1;
   if (!A.rutt) { A.rutt = fler(b, vag(b, M)); A.vakt = Math.random() < .28 ? 1 + (Math.random() * Math.min(2, A.rutt.length - 1) | 0) : -1; A.n2 = 0; }
   if (kvar < 62 && f.length && Math.random() < (62 - kvar) / 40) { const p = slump(f), s = Math.max(1, kvar / 8); return [p.x + rnd(-s, s), p.z + rnd(-s, s)]; } // letar upp dem när tiden rinner
-  if (A.rutt.length && A.n2 && Math.random() < .2) { const v = slump(V.map((_, i) => i)), r = fler(b, v).filter(q => (q[0] - b.x) * fram > 2); if (r.length) { A.rutt = r; b.sist = v; } } // byter väg på vägen
-  if (!A.rutt.length) { A.rutt = fler(b, slump(V.map((_, i) => i))); if (Math.abs(A.rutt[0][0] - b.x) > Math.abs(A.rutt.at(-1)[0] - b.x)) A.rutt.reverse(); }
+  if (A.rutt.length && A.n2 && Math.random() < .2) { const v = slump(V.map((_, i) => i)), r = fler(b, v).filter(q => ((q[0] - b.x) * fx + (q[1] - b.z) * fz) / fl > 2); if (r.length) { A.rutt = r; b.sist = v; } } // byter väg på vägen
+  if (!A.rutt.length) { A.rutt = fler(b, slump(V.map((_, i) => i))); if (Math.hypot(A.rutt[0][0] - b.x, A.rutt[0][1] - b.z) > Math.hypot(A.rutt.at(-1)[0] - b.x, A.rutt.at(-1)[1] - b.z)) A.rutt.reverse(); }
   A.n2++; return A.rutt.shift();
 }
 // rök skymmer sikten för bottarna precis som för spelarna
@@ -77,7 +89,7 @@ export function think(b, M, dt) {
   } else {
     b.crouch = false; if (G.mag < W.mag * .5 && b.reload <= 0 && G.res) M.reload(b);
     if (!A.path || !A.path.length) {
-      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; const fr = b.team ? Math.PI / 2 : -Math.PI / 2; if (A.n2 === A.vakt) { A.wait = now + rnd(5, 16); A.ly = fr + rnd(-.6, .6); } else { A.wait = now + (Math.random() < .7 ? 0 : rnd(.5, 2.4)); A.ly = b.yaw + rnd(-1.3, 1.3); } }
+      if (A.goal && Math.hypot(A.goal[0] - b.x, A.goal[1] - b.z) < 1.4) { A.goal = null; const Q = KARTOR[karta].mitt, fr = Q ? Math.atan2(b.x - Q[1 - b.team][0], b.z - Q[1 - b.team][1]) : b.team ? Math.PI / 2 : -Math.PI / 2; if (A.n2 === A.vakt) { A.wait = now + rnd(5, 16); A.ly = fr + rnd(-.6, .6); } else { A.wait = now + (Math.random() < .7 ? 0 : rnd(.5, 2.4)); A.ly = b.yaw + rnd(-1.3, 1.3); } }
       if (!A.goal && now >= (A.wait || 0)) { nav(); A.goal = nyttMal(b, M, A, now); }
       if (A.goal && M.vag !== now) { M.vag = now; seed = Math.random() * 1e4 | 0; A.path = path(b.x, b.z, ...A.goal); if (!A.path.length) A.goal = null; }
     }

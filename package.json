@@ -7,7 +7,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node test/match.test.js && node test/online.test.js",
+    "test": "node test/bana.test.js && node test/match.test.js && node test/online.test.js",
     "bundle": "esbuild src/main.js --bundle --minify --format=esm --outfile=public/app.js"
   },
   "dependencies": { "ws": "^8.18.0" },
